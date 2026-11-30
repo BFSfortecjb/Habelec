@@ -53,27 +53,15 @@ async function formationGalaxy(numero) {
   return (rep.result || [])[0] || null;
 }
 
-/** Inscrits d'une formation (sans annulés) avec la fiche stagiaire. Galaxy ne donne pas le formation_id dans get_sta_ins :
- *  rapprochement par produit + date de début + salle (comme BFS CACES). */
+/** Inscrits d'une formation (sans annulés) avec la fiche stagiaire (get_sta_ins par convention_element_id). */
 async function inscritsGalaxy(f) {
-  const jour = jourGalaxy(f.date_debut);
-  const rep = await galaxy('get_sta_ins', { search: { produit_id: f.produit_id, date_debut: jour } }, 1, 400);
-  const lignes = (rep.result || []).filter(x => String(x.salle_id || '') === String(f.salle_id || '')
-    && String(x.annule) !== '1' && jourGalaxy(x.date_debut) === jour);
-  // Noms via les présences (la clé « BFS HABELEC » n'autorise pas get_stagiaires) : un appel pour toute la formation.
-  const noms = new Map();
-  try {
-    const pr = await galaxy('get_presence_stagiaire', { formation_id: f.formation_id }, 1, 400);
-    (pr.result || []).forEach(x => { if (x.stagiaire_id && !noms.has(String(x.stagiaire_id))) noms.set(String(x.stagiaire_id), { nom: x.nom, prenom: x.prenom }); });
-  } catch (_e) { /* présences facultatives */ }
-  let fichesOk = true;   // get_stagiaires non autorisé pour cette clé : on n'insiste pas après un échec
+  // 2026-11-30 (indication d'Amine) : get_sta_ins filtré directement par convention_element_id = n° de session Galaxy.
+  const rep = await galaxy('get_sta_ins', { search: { convention_element_id: f.formation_id } }, 1, 400);
+  const lignes = (rep.result || []).filter(x => String(x.annule) !== '1');
+  // Nom, prénom et e-mails sont dans get_sta_ins ; la clé « BFS HABELEC » n'autorise pas get_stagiaires (fonction, entreprise, naissance indisponibles).
   const sortie = [];
   for (const l of lignes) {
-    let fiche = noms.get(String(l.stagiaire_id)) || {};
-    if (fichesOk) {
-      try { fiche = { ...fiche, ...(((await galaxy('get_stagiaires', { search: { id: l.stagiaire_id } }, 1, 5)).result || [])[0] || {}) }; }
-      catch (_e) { fichesOk = false; /* fiche facultative */ }
-    }
+    const fiche = {};
     sortie.push({
       galaxy_id: String(l.stagiaire_id), nom: (l.nom || fiche.nom || '').trim(), prenom: (l.prenom || fiche.prenom || '').trim(),
       email: (l.mail_pro || l.mail_perso || fiche.mail_pro || fiche.mail_perso || '').trim() || null,

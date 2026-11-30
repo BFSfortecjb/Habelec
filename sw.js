@@ -25,7 +25,7 @@
 // à servir indéfiniment les anciens fichiers en cache (voir la règle
 // ci-dessus), même après un rechargement forcé (Ctrl+F5 ne contourne PAS
 // le service worker).
-const CACHE_VERSION = 'habelec-shell-v39';
+const CACHE_VERSION = 'habelec-shell-v40';
 
 const FICHIERS_APP_SHELL = [
   './',
@@ -38,6 +38,7 @@ const FICHIERS_APP_SHELL = [
   './HE_qcm.js',
   './HE_entrainement.js',
   './HE_galaxy.js',
+  './HE_galaxy_envoi.js',
   './HE_pratique.js',
   './HE_pdf.js',
   './HE_app.js',

@@ -386,6 +386,7 @@ async function rendreDetailSession(zone) {
         <button onclick="ouvrirParametresSession()" title="Paramètres de l'évaluation">⚙ Paramètres</button>
         <button onclick="genererTousLesQcm()" title="Générer un sujet par stagiaire">🎲 Générer les QCM</button>
         ${s.statut !== 'cloturee' ? `<button onclick="ouvrirImportGalaxy()" title="Importer / synchroniser les inscrits depuis Galaxy (sens unique, rien n'est supprimé)">⇄ Galaxy</button>` : ''}
+        ${s.statut !== 'cloturee' && s.numero_session_galaxy ? `<button onclick="ouvrirEnvoiGalaxy()" title="Contrôler puis envoyer les résultats et les avis vers Galaxy (contrôle à blanc, confirmation avant tout envoi réel)">⇪ Envoyer à Galaxy</button>` : ''}
         <button onclick="voirJournalSession('${s.id}')" title="Historique des interventions manuelles du formateur">🗂 Journal</button>
         ${s.statut !== 'cloturee' ? `<button class="principal" onclick="basculerOuverture()">
           ${s.statut === 'ouverte' ? '⏸ Fermer l\'accès stagiaires' : '▶ Ouvrir l\'accès stagiaires'}</button>` : ''}
