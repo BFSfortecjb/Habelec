@@ -24,11 +24,19 @@ async function galaxyEcrire(methode, sessionId, stagiaireGalaxyId, parametres, c
   return data.reponse;
 }
 
-async function pdfBase64Avis(stagiaireId) {
-  const r = await genererTitrePdf(stagiaireId, { sauvegarder: false, silencieux: true });
-  if (!r?.doc) throw new Error('Avis non généré');
+/** Documents déposés dans la fiche Galaxy de chaque stagiaire (30/11/2026, demande de Jeremy : tout envoyer).
+ *  Seul le type 16 est dédié (Avis) ; preuve d'examen et copie QCM partent en « Divers » (1), NON visibles de l'entreprise. */
+const DOCUMENTS_GALAXY = [
+  { genre: 'avis',   libelle: "Avis d'habilitation + titre à découper", type: TYPE_DOCUMENT_AVIS_GALAXY, visible: 1, gen: id => genererTitrePdf(id, { sauvegarder: false, silencieux: true }) },
+  { genre: 'preuve', libelle: "Preuve d'examen",                        type: 1, visible: 0, gen: id => genererPreuveExamenPdf(id, { sauvegarder: false }) },
+  { genre: 'copie',  libelle: 'Copie du QCM',                           type: 1, visible: 0, gen: id => genererCopieQcmPdf(id, { sauvegarder: false }) },
+];
+
+async function pdfBase64Document(def, stagiaireId) {
+  const r = await def.gen(stagiaireId);
+  if (!r?.doc) throw new Error(def.libelle + ' non généré(e)');
   const uri = r.doc.output('datauristring');
-  return { base64: uri.slice(uri.indexOf('base64,') + 7), nom: String(r.nomFichier || 'Avis_habilitation.pdf') };
+  return { base64: uri.slice(uri.indexOf('base64,') + 7), nom: String(r.nomFichier || def.genre + '.pdf') };
 }
 
 async function ouvrirEnvoiGalaxy() {
@@ -39,9 +47,9 @@ async function ouvrirEnvoiGalaxy() {
   try {
     const [{ data: stags, error: e1 }, { data: envois, error: e2 }] = await Promise.all([
       sb.from('stagiaires').select('id, nom, prenom, galaxy_stagiaire_id, recyclage, resultats_symbole(symbole_code, avis)').eq('session_id', s.id).order('nom'),
-      sb.from('galaxy_envois').select('stagiaire_id, nature, code_galaxy').eq('session_id', s.id).eq('mode', 'reel').eq('statut', 'ok')]);
+      sb.from('galaxy_envois').select('stagiaire_id, nature, code_galaxy, symbole_code').eq('session_id', s.id).eq('mode', 'reel').eq('statut', 'ok')]);
     if (e1) throw e1; if (e2) throw e2;
-    const dejaEnvoye = (stId, nature, code) => (envois || []).some(e => e.stagiaire_id === stId && e.nature === nature && (nature === 'document' || e.code_galaxy === code));
+    const dejaEnvoye = (stId, nature, code) => (envois || []).some(e => e.stagiaire_id === stId && e.nature === nature && (nature === 'document' ? e.symbole_code === code : e.code_galaxy === code));
     const symboles = S.referentiel?.symboles || [];
     const dateObtention = dateJJMMAAAA(s.date_fin || s.date_debut);
     const lignes = [];   // { cle, st, nature, ... }
@@ -54,20 +62,19 @@ async function ouvrirEnvoiGalaxy() {
           resultat: r.avis === 'favorable' ? 'admis' : 'non_admis', deja: !!code && dejaEnvoye(st.id, 'resultat', code) });
       });
       const decides = (st.resultats_symbole || []).some(r => r.avis === 'favorable' || r.avis === 'defavorable');
-      if (decides) lignes.push({ cle: `d${st.id}`, st, nature: 'document', deja: dejaEnvoye(st.id, 'document') });
+      if (decides) DOCUMENTS_GALAXY.forEach(def => lignes.push({ cle: `d${def.genre}${st.id}`, st, nature: 'document', def, deja: dejaEnvoye(st.id, 'document', def.genre) }));
     });
     const html = lignes.map(l => {
       const nom = esc(`${l.st.nom} ${l.st.prenom}`);
       if (l.nature === 'absent') return `<tr><td>${nom}</td><td colspan="3" class="aide">Pas de lien Galaxy — faire d'abord « ⇄ Galaxy »</td><td></td></tr>`;
       const sansCode = l.nature === 'resultat' && !l.code;
-      const lib = l.nature === 'resultat' ? `${esc(l.libelle)} → <b>${esc(l.code || '?')}</b> : ${l.resultat === 'admis' ? 'admis' : 'non admis'}` : 'Avis d\'habilitation (PDF)';
+      const lib = l.nature === 'resultat' ? `${esc(l.libelle)} → <b>${esc(l.code || '?')}</b> : ${l.resultat === 'admis' ? 'admis' : 'non admis'}` : esc(l.def.libelle) + ' (PDF)';
       return `<tr data-cle="${esc(l.cle)}"><td>${nom}</td><td>${l.nature === 'resultat' ? 'Résultat' : 'Document'}</td><td>${lib}</td>
         <td><input type="checkbox" class="env-coche" ${l.deja || sansCode ? '' : 'checked'} ${sansCode ? 'disabled' : ''}> ${l.deja ? '<span class="aide">déjà envoyé — cocher pour renvoyer</span>' : sansCode ? '<span class="aide">code Galaxy manquant</span>' : ''}</td>
         <td class="env-statut aide">—</td></tr>`;
     }).join('');
     ouvrirModale('Envoi vers Galaxy — session ' + esc(s.numero_session_galaxy), `
-      <p class="aide">Résultats titre par titre (catégorie cochée « suivie » automatiquement, date d'obtention <b>${esc(dateObtention || '?')}</b>) et avis d'habilitation en PDF
-        (type ${TYPE_DOCUMENT_AVIS_GALAXY}, visible de l'entreprise). Le contrôle se fait <b>à blanc</b> : rien n'est enregistré dans Galaxy tant que tu n'as pas confirmé l'envoi.</p>
+      <p class="aide">Résultats titre par titre (catégorie cochée « suivie » automatiquement, date d'obtention <b>${esc(dateObtention || '?')}</b>) et documents PDF : avis d'habilitation avec titre à découper (type ${TYPE_DOCUMENT_AVIS_GALAXY}, visible de l'entreprise), preuve d'examen et copie du QCM (type « Divers », non visibles de l'entreprise). Le contrôle se fait <b>à blanc</b> : rien n'est enregistré dans Galaxy tant que tu n'as pas confirmé l'envoi.</p>
       ${lignes.length ? `<table class="tableau compact"><thead><tr><th>Stagiaire</th><th>Nature</th><th>Détail</th><th>Envoyer</th><th>Statut</th></tr></thead><tbody>${html}</tbody></table>`
         : '<p class="vide">Aucun résultat tranché (favorable / défavorable) à envoyer pour l\'instant.</p>'}
       <div class="pied-modale"><button type="button" onclick="fermerModale()">Fermer</button>
@@ -86,8 +93,8 @@ async function ouvrirEnvoiGalaxy() {
         try {
           let rep;
           if (l.nature === 'resultat') rep = await galaxyEcrire('set_resultat_caces', s.id, l.st.galaxy_stagiaire_id, parametresResultat(l), confirmer, { symbole_code: l.symbole, code_galaxy: l.code });
-          else { const pdf = await pdfBase64Avis(l.st.id);
-            rep = await galaxyEcrire('set_document', s.id, l.st.galaxy_stagiaire_id, { type_document_id: TYPE_DOCUMENT_AVIS_GALAXY, nom_fichier: pdf.nom, fichier_base64: pdf.base64, visible_ent: 1 }, confirmer); }
+          else { const pdf = await pdfBase64Document(l.def, l.st.id);
+            rep = await galaxyEcrire('set_document', s.id, l.st.galaxy_stagiaire_id, { type_document_id: l.def.type, nom_fichier: pdf.nom, fichier_base64: pdf.base64, visible_ent: l.def.visible }, confirmer, { symbole_code: l.def.genre }); }
           const brut = JSON.stringify(rep);
           const suivie = /"cochee_suivie":\s*"?1/.test(brut) ? ' — catégorie cochée ✓' : (l.nature === 'resultat' && confirmer ? ' — ⚠ cochee_suivie non confirmé' : '');
           statut(l, (confirmer ? 'envoyé ✓' : 'contrôle OK ✓') + suivie, 'ok');
@@ -108,5 +115,5 @@ async function ouvrirEnvoiGalaxy() {
 }
 
 function confirmer_envoi_galaxy(nr, nd, numero) {
-  return confirm(`ENVOI RÉEL vers Galaxy (session ${numero}) :\n- ${nr} résultat(s) de titre\n- ${nd} avis PDF déposé(s)\n\nGalaxy enregistrera ces données. Continuer ?`);
+  return confirm(`ENVOI RÉEL vers Galaxy (session ${numero}) :\n- ${nr} résultat(s) de titre\n- ${nd} document(s) PDF déposé(s)\n\nGalaxy enregistrera ces données. Continuer ?`);
 }
