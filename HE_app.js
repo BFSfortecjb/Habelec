@@ -151,17 +151,31 @@ async function rendreSessions(zone) {
     .select('*, stagiaires(count)').order('date_debut', { ascending: false });
   if (error) return erreurSupabase('Lecture des sessions', error);
 
+  // 2026-11-30 (demande de Jeremy) : titres de la session sous l'intitulé + nom du formateur sur la ligne.
+  const ids = (data || []).map(x => x.id);
+  const [{ data: tstag }, { data: lesFormateurs }] = await Promise.all([
+    ids.length ? sb.from('stagiaires').select('session_id, stagiaire_symboles(symbole_code)').in('session_id', ids).limit(5000) : { data: [] },
+    sb.from('formateurs').select('id, nom, prenom')]);
+  const titresParSession = {};
+  (tstag || []).forEach(st => (st.stagiaire_symboles || []).forEach(x => (titresParSession[st.session_id] ||= new Set()).add(x.symbole_code)));
+  const ordreTitre = new Map((S.referentiel?.symboles || []).map((sy, i) => [sy.code, i]));
+  const libTitres = sid => [...(titresParSession[sid] || [])].sort((a, b) => (ordreTitre.get(a) ?? 999) - (ordreTitre.get(b) ?? 999))
+    .map(c => (S.referentiel?.symboles || []).find(sy => sy.code === c)?.code_galaxy || c).join(' · ');
+  const nomFormateur = id => { const f = (lesFormateurs || []).find(x => x.id === id); return f ? `${f.prenom || ''} ${f.nom || ''}`.trim() : ''; };
+
   zone.innerHTML = `
     <div class="barre-actions">
       <h2>Sessions de formation</h2>
       <button class="principal" onclick="nouvelleSession()">+ Nouvelle session</button>
     </div>
     <table class="tableau">
-      <thead><tr><th>Intitulé</th><th>N° Galaxy</th><th>Entreprise</th><th>Début</th><th>Type</th>
+      <thead><tr><th>Intitulé</th><th>Formateur</th><th>N° Galaxy</th><th>Entreprise</th><th>Début</th><th>Type</th>
         <th>Code d'accès</th><th>Statut</th><th>Stagiaires</th><th>Secrétariat</th><th></th></tr></thead>
       <tbody>${(data || []).map(s => `
         <tr>
-          <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a></td>
+          <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a>
+            ${libTitres(s.id) ? `<div class="aide">${esc(libTitres(s.id))}</div>` : ''}</td>
+          <td>${esc(nomFormateur(s.formateur_id))}</td>
           <td>${esc(s.numero_session_galaxy)}</td>
           <td>${esc(s.entreprise)}</td>
           <td>${dateFr(s.date_debut)}</td>
@@ -172,7 +186,7 @@ async function rendreSessions(zone) {
           <td>${rendreStatutEnvoiSecretariat(s)}</td>
           <td><button class="icone" title="Supprimer la session"
                 onclick="supprimerSession('${s.id}')">🗑</button></td>
-        </tr>`).join('') || '<tr><td colspan="10" class="vide">Aucune session pour le moment.</td></tr>'}
+        </tr>`).join('') || '<tr><td colspan="11" class="vide">Aucune session pour le moment.</td></tr>'}
       </tbody>
     </table>`;
 }
