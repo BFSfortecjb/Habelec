@@ -49,6 +49,22 @@ async function ouvrirEnvoiGalaxy() {
       sb.from('stagiaires').select('id, nom, prenom, galaxy_stagiaire_id, recyclage, resultats_symbole(symbole_code, avis)').eq('session_id', s.id).order('nom'),
       sb.from('galaxy_envois').select('stagiaire_id, nature, code_galaxy, symbole_code').eq('session_id', s.id).eq('mode', 'reel').eq('statut', 'ok')]);
     if (e1) throw e1; if (e2) throw e2;
+    // Codes réellement « suivis » par chaque stagiaire dans Galaxy (un même stagiaire peut mélanger initial et « Rec » :
+    // ex. B0 Rec. + BEE sans Rec). Le code envoyé doit exister dans ses catégories ; à défaut (catégories vides), on suit le drapeau recyclage.
+    const suiviGalaxy = new Map();
+    try {
+      const rs = await galaxy('get_sta_ins', { search: { convention_element_id: Number(String(s.numero_session_galaxy).trim()) } }, 1, 400);
+      (rs.result || []).forEach(x => suiviGalaxy.set(String(x.stagiaire_id), new Set(categoriesGalaxy(x.categorie_suivi).map(normCodeGalaxy))));
+    } catch (_e) { /* repli sur le drapeau recyclage */ }
+    const codePourStagiaire = (st, sy) => {
+      const suivis = suiviGalaxy.get(String(st.galaxy_stagiaire_id));
+      const ini = sy.code_galaxy, rec = sy.code_galaxy_rec;
+      if (suivis && suivis.size) {
+        if (ini && suivis.has(normCodeGalaxy(ini))) return ini;
+        if (rec && suivis.has(normCodeGalaxy(rec))) return rec;
+      }
+      return st.recyclage ? (rec || ini) : ini;
+    };
     const dejaEnvoye = (stId, nature, code) => (envois || []).some(e => e.stagiaire_id === stId && e.nature === nature && (nature === 'document' ? e.symbole_code === code : e.code_galaxy === code));
     const symboles = S.referentiel?.symboles || [];
     const dateObtention = dateJJMMAAAA(s.date_fin || s.date_debut);
@@ -57,7 +73,7 @@ async function ouvrirEnvoiGalaxy() {
       if (!st.galaxy_stagiaire_id) { lignes.push({ cle: 'x' + st.id, st, nature: 'absent' }); return; }
       (st.resultats_symbole || []).filter(r => r.avis === 'favorable' || r.avis === 'defavorable').forEach(r => {
         const sy = symboles.find(x => x.code === r.symbole_code) || {};
-        const code = st.recyclage ? (sy.code_galaxy_rec || sy.code_galaxy) : sy.code_galaxy;
+        const code = codePourStagiaire(st, sy);
         lignes.push({ cle: `r${st.id}${r.symbole_code}`, st, nature: 'resultat', symbole: r.symbole_code, libelle: sy.libelle || r.symbole_code, code,
           resultat: r.avis === 'favorable' ? 'admis' : 'non_admis', deja: !!code && dejaEnvoye(st.id, 'resultat', code) });
       });

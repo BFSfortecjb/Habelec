@@ -304,6 +304,16 @@ async function demanderLieuFormation(valeurActuelle) {
   return choix;
 }
 
+// 2026-11-30 (demande de Jeremy) : intitulé modifiable après la création.
+async function modifierIntituleSession() {
+  const intitule = prompt('Intitulé de la session :', S.session.intitule || '');
+  if (intitule === null || !intitule.trim()) return;
+  const { error } = await sb.from('sessions_formation').update({ intitule: intitule.trim() }).eq('id', S.session.id);
+  if (error) return erreurSupabase('Modification de l\'intitulé', error);
+  toast('Intitulé modifié');
+  await ouvrirSession(S.session.id);
+}
+
 async function modifierNumeroGalaxy() {
   const numeroGalaxy = prompt('N° de session Galaxy :', S.session.numero_session_galaxy || '');
   if (numeroGalaxy === null || numeroGalaxy.trim() === '') return;
@@ -395,7 +405,7 @@ async function rendreDetailSession(zone) {
   zone.innerHTML = `
     <button class="lien" onclick="retour('sessions')">← Toutes les sessions</button>
     <div class="barre-actions">
-      <h2>${esc(s.intitule)}</h2>
+      <h2>${esc(s.intitule)} <button class="icone" title="Modifier l'intitulé de la session" onclick="modifierIntituleSession()">✎</button></h2>
       <div>
         <button onclick="ouvrirParametresSession()" title="Paramètres de l'évaluation">⚙ Paramètres</button>
         <button onclick="genererTousLesQcm()" title="Générer un sujet par stagiaire">🎲 Générer les QCM</button>
