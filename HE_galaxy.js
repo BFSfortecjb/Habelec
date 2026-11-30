@@ -189,24 +189,27 @@ async function chargerPresencesGalaxy(zone, s, stagiaires) {
   const parId = new Map();
   lignes.forEach(l => {
     const id = String(l.stagiaire_id);
-    if (!parId.has(id)) parId.set(id, { nom: `${(l.nom || '').trim()} ${(l.prenom || '').trim()}`.trim(), jours: {}, heures: 0 });
-    const e = parId.get(id), jour = String(l.date_formation).slice(0, 10), present = String(l.present) === '1';
+    if (!parId.has(id)) parId.set(id, { nom: `${(l.nom || '').trim()} ${(l.prenom || '').trim()}`.trim(), jours: {}, heures: 0, prevues: 0, pointe: false });
+    const e = parId.get(id), jour = String(l.date_formation).slice(0, 10), pointe = l.present !== null && l.present !== undefined && l.present !== '', present = String(l.present) === '1';
     const prevM = String(l.debut_matin || '00:00:00') !== '00:00:00', prevA = String(l.debut_aprem || '00:00:00') !== '00:00:00';
-    e.jours[jour] = { m: prevM ? (present ? 'ok' : 'abs') : 'non', a: prevA ? (present ? 'ok' : 'abs') : 'non' };
+    const etat = pointe ? (present ? 'ok' : 'abs') : 'prevu';
+    e.jours[jour] = { m: prevM ? etat : 'non', a: prevA ? etat : 'non' };
+    e.prevues += heuresGalaxy(l.duree_plage);
+    if (pointe) e.pointe = true;
     if (present) e.heures += heuresGalaxy(l.duree_plage);
   });
   const lie = new Map((stagiaires || []).filter(x => x.galaxy_stagiaire_id).map(x => [String(x.galaxy_stagiaire_id), x]));
-  const puce = (v, lib) => `<span title="${v === 'ok' ? lib + ' suivi' : v === 'abs' ? lib + ' : absent' : lib + ' : non prévu'}" style="display:block;margin:2px auto;min-width:3.2em;padding:1px 6px;border-radius:4px;font-size:12px;`
-    + (v === 'ok' ? 'background:#2e8b57;color:#fff' : v === 'abs' ? 'background:#b2181a;color:#fff' : 'background:#eee;color:#999') + `">${lib} ${v === 'ok' ? '✓' : v === 'abs' ? '✗' : '–'}</span>`;
+  const puce = (v, lib) => `<span title="${v === 'ok' ? lib + ' suivi' : v === 'abs' ? lib + ' : absent' : v === 'prevu' ? lib + ' : prévu (pas encore pointé)' : lib + ' : non prévu'}" style="display:block;margin:2px auto;min-width:3.2em;padding:1px 6px;border-radius:4px;font-size:12px;`
+    + (v === 'ok' ? 'background:#2e8b57;color:#fff' : v === 'abs' ? 'background:#b2181a;color:#fff' : v === 'prevu' ? 'background:#e8f3ec;color:#2e8b57;border:1px solid #2e8b57' : 'background:#eee;color:#999') + `">${lib} ${v === 'ok' ? '✓' : v === 'abs' ? '✗' : v === 'prevu' ? '○' : '–'}</span>`;
   const entete = jours.map(j => `<th style="text-align:center">${esc(new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short' }))}<br>${esc(dateFr(j).slice(0, 5))}</th>`).join('');
   const corps = [...parId.entries()].map(([id, e]) => {
     const st = lie.get(id), nom = st ? `${st.nom} ${st.prenom}` : e.nom;
     const cls = st?.recyclage ? ' class="nom-recyclage"' : '';
     return `<tr><td${cls}><b>${esc(nom)}</b>${st ? '' : ' <span class="aide">(pas dans la liste)</span>'}</td>`
       + jours.map(j => { const c = e.jours[j]; return `<td style="text-align:center">${c ? puce(c.m, 'M') + puce(c.a, 'A') : '—'}</td>`; }).join('')
-      + `<td style="text-align:center"><b>${formatHeures(e.heures)}</b></td></tr>`;
+      + `<td style="text-align:center"><b>${formatHeures(e.pointe ? e.heures : e.prevues)}</b>${e.pointe ? '' : ' <span class="aide">(prévu)</span>'}</td></tr>`;
   }).join('');
   zone.innerHTML = `<details class="carte"><summary><b>Présences Galaxy — demi-journées suivies</b></summary>
-    <table class="tableau compact"><thead><tr><th>Stagiaire</th>${entete}<th style="text-align:center">Total présent</th></tr></thead><tbody>${corps}</tbody></table>
-    <p class="aide">Lecture seule, d'après Galaxy (M = matin, A = après-midi). Le total additionne les durées prévues des jours où le stagiaire est présent.</p></details>`;
+    <table class="tableau compact"><thead><tr><th>Stagiaire</th>${entete}<th style="text-align:center">Total</th></tr></thead><tbody>${corps}</tbody></table>
+    <p class="aide">Lecture seule, d'après Galaxy (M = matin, A = après-midi). ○ = prévu, pas encore pointé ; ✓ = présent ; ✗ = absent. Tant que rien n'est pointé, le total est le prévisionnel ; ensuite il compte les heures des demi-journées où le stagiaire est présent.</p></details>`;
 }
