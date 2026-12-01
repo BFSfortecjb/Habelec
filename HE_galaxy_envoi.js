@@ -46,7 +46,7 @@ async function ouvrirEnvoiGalaxy() {
   ouvrirModale('Envoi vers Galaxy', '<p class="chargement">Préparation…</p>');
   try {
     const [{ data: stags, error: e1 }, { data: envois, error: e2 }] = await Promise.all([
-      sb.from('stagiaires').select('id, nom, prenom, galaxy_stagiaire_id, recyclage, resultats_symbole(symbole_code, avis)').eq('session_id', s.id).order('nom'),
+      sb.from('stagiaires').select('id, nom, prenom, galaxy_stagiaire_id, recyclage, resultats_symbole(symbole_code, avis, theorie_ok)').eq('session_id', s.id).order('nom'),
       sb.from('galaxy_envois').select('stagiaire_id, nature, code_galaxy, symbole_code').eq('session_id', s.id).eq('mode', 'reel').eq('statut', 'ok')]);
     if (e1) throw e1; if (e2) throw e2;
     // Codes réellement « suivis » par chaque stagiaire dans Galaxy (un même stagiaire peut mélanger initial et « Rec » :
@@ -65,17 +65,24 @@ async function ouvrirEnvoiGalaxy() {
       }
       return st.recyclage ? (rec || ini) : ini;
     };
+    // Code coché dans Galaxy ? (si Galaxy ne donne aucune catégorie pour ce stagiaire, on ne peut pas le savoir : on laisse passer)
+    const estSuivi = (st, code) => { const su = suiviGalaxy.get(String(st.galaxy_stagiaire_id)); return !su || !su.size || su.has(normCodeGalaxy(code)); };
     const dejaEnvoye = (stId, nature, code) => (envois || []).some(e => e.stagiaire_id === stId && e.nature === nature && (nature === 'document' ? e.symbole_code === code : e.code_galaxy === code));
     const symboles = S.referentiel?.symboles || [];
     const dateObtention = dateJJMMAAAA(s.date_fin || s.date_debut);
     const lignes = [];   // { cle, st, nature, ... }
     (stags || []).forEach(st => {
       if (!st.galaxy_stagiaire_id) { lignes.push({ cle: 'x' + st.id, st, nature: 'absent' }); return; }
-      (st.resultats_symbole || []).filter(r => r.avis === 'favorable' || r.avis === 'defavorable').forEach(r => {
+      // Théorie du stagiaire (une seule ligne « THÉORIE » dans Galaxy) : envoyée seulement si nette — tous les titres tranchés réussis → admis, tous échoués → non_admis.
+      // Cas mixte (ou théorie non renseignée) : rien n'est envoyé, la ligne reste « En attente » ; le détail est porté par le résultat de chaque titre.
+      const tranches = (st.resultats_symbole || []).filter(r => r.avis === 'favorable' || r.avis === 'defavorable');
+      const theorie = !tranches.length ? null : tranches.every(r => r.theorie_ok === true) ? 'admis' : tranches.every(r => r.theorie_ok === false) ? 'non_admis' : null;
+      const theorieMixte = tranches.some(r => r.theorie_ok === true) && tranches.some(r => r.theorie_ok === false);
+      tranches.forEach(r => {
         const sy = symboles.find(x => x.code === r.symbole_code) || {};
         const code = codePourStagiaire(st, sy);
         lignes.push({ cle: `r${st.id}${r.symbole_code}`, st, nature: 'resultat', symbole: r.symbole_code, libelle: sy.libelle || r.symbole_code, code,
-          resultat: r.avis === 'favorable' ? 'admis' : 'non_admis', deja: !!code && dejaEnvoye(st.id, 'resultat', code) });
+          resultat: r.avis === 'favorable' ? 'admis' : 'non_admis', theorie, theorieMixte, nonCoche: !!code && !estSuivi(st, code), deja: !!code && dejaEnvoye(st.id, 'resultat', code) });
       });
       const decides = (st.resultats_symbole || []).some(r => r.avis === 'favorable' || r.avis === 'defavorable');
       if (decides) DOCUMENTS_GALAXY.forEach(def => lignes.push({ cle: `d${def.genre}${st.id}`, st, nature: 'document', def, deja: dejaEnvoye(st.id, 'document', def.genre) }));
@@ -83,10 +90,10 @@ async function ouvrirEnvoiGalaxy() {
     const html = lignes.map(l => {
       const nom = esc(`${l.st.nom} ${l.st.prenom}`);
       if (l.nature === 'absent') return `<tr><td>${nom}</td><td colspan="3" class="aide">Pas de lien Galaxy — faire d'abord « ⇄ Galaxy »</td><td></td></tr>`;
-      const sansCode = l.nature === 'resultat' && !l.code;
-      const lib = l.nature === 'resultat' ? `${esc(l.libelle)} → <b>${esc(l.code || '?')}</b> : ${l.resultat === 'admis' ? 'admis' : 'non admis'}` : esc(l.def.libelle) + ' (PDF)';
+      const sansCode = l.nature === 'resultat' && (!l.code || l.nonCoche);
+      const lib = l.nature === 'resultat' ? `${esc(l.libelle)} → <b>${esc(l.code || '?')}</b> : ${l.resultat === 'admis' ? 'admis' : 'non admis'}${l.theorie ? ' · théorie ' + (l.theorie === 'admis' ? 'réussie' : 'échouée') : l.theorieMixte ? ' · théorie mixte, non envoyée' : ''}` : esc(l.def.libelle) + ' (PDF)';
       return `<tr data-cle="${esc(l.cle)}"><td>${nom}</td><td>${l.nature === 'resultat' ? 'Résultat' : 'Document'}</td><td>${lib}</td>
-        <td><input type="checkbox" class="env-coche" ${l.deja || sansCode ? '' : 'checked'} ${sansCode ? 'disabled' : ''}> ${l.deja ? '<span class="aide">déjà envoyé — cocher pour renvoyer</span>' : sansCode ? '<span class="aide">code Galaxy manquant</span>' : ''}</td>
+        <td><input type="checkbox" class="env-coche" ${l.deja || sansCode ? '' : 'checked'} ${sansCode ? 'disabled' : ''}> ${l.deja ? '<span class="aide">déjà envoyé — cocher pour renvoyer</span>' : sansCode ? (l.nonCoche ? '<span class="aide">non coché dans Galaxy — non envoyé</span>' : '<span class="aide">code Galaxy manquant</span>') : ''}</td>
         <td class="env-statut aide">—</td></tr>`;
     }).join('');
     ouvrirModale('Envoi vers Galaxy — session ' + esc(s.numero_session_galaxy), `
@@ -100,7 +107,7 @@ async function ouvrirEnvoiGalaxy() {
 
     const choisies = () => lignes.filter(l => l.nature !== 'absent' && document.querySelector(`tr[data-cle="${l.cle}"] .env-coche`)?.checked);
     const statut = (l, txt, cls) => { const td = document.querySelector(`tr[data-cle="${l.cle}"] .env-statut`); if (td) { td.textContent = txt; td.style.color = cls === 'ko' ? '#b2181a' : cls === 'ok' ? '#2e8b57' : ''; } };
-    const parametresResultat = l => { const p = { categorie: l.code, resultat: l.resultat, cocher_suivie: 1 }; if (l.resultat === 'admis' && dateObtention) p.date_obtention = dateObtention; return p; };
+    const parametresResultat = l => { const p = { categorie: l.code, resultat: l.resultat, cocher_suivie: 1 }; if (l.resultat === 'admis' && dateObtention) p.date_obtention = dateObtention; if (l.theorie) p.resultat_theorie = l.theorie; return p; };
     const lancer = async (confirmer) => {
       const aEnvoyer = choisies(); let erreurs = 0;
       $('#btn-env-controle').disabled = true; $('#btn-env-reel').disabled = true;
