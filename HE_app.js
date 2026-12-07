@@ -163,6 +163,12 @@ async function rendreSessions(zone) {
     .map(c => (S.referentiel?.symboles || []).find(sy => sy.code === c)?.code_galaxy || c).join(' · ');
   const nomFormateur = id => { const f = (lesFormateurs || []).find(x => x.id === id); return f ? `${f.prenom || ''} ${f.nom || ''}`.trim() : ''; };
 
+  // 2026-12-07 : archivage 30 jours avant suppression automatique (étape 3 ergonomie).
+  const actives = (data || []).filter(x => !x.archivee_le);
+  const archivees = (data || []).filter(x => x.archivee_le)
+    .sort((a, b) => new Date(a.archivee_le) - new Date(b.archivee_le));
+  const joursRestants = x => Math.max(0, 30 - Math.floor((Date.now() - new Date(x.archivee_le)) / 86400000));
+
   zone.innerHTML = `
     <div class="barre-actions">
       <h2>Sessions de formation</h2>
@@ -171,7 +177,7 @@ async function rendreSessions(zone) {
     <table class="tableau">
       <thead><tr><th>Intitulé</th><th>Formateur</th><th>N° Galaxy</th><th>Entreprise</th><th>Début</th><th>Type</th>
         <th>Code d'accès</th><th>Statut</th><th>Stagiaires</th><th>Secrétariat</th><th></th></tr></thead>
-      <tbody>${(data || []).map(s => `
+      <tbody>${actives.map(s => `
         <tr>
           <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a>
             ${libTitres(s.id) ? `<div class="aide">${esc(libTitres(s.id))}</div>` : ''}</td>
@@ -184,11 +190,42 @@ async function rendreSessions(zone) {
           <td><span class="etat ${s.statut}">${esc(s.statut.replace(/_/g, ' '))}</span></td>
           <td>${s.stagiaires?.[0]?.count ?? 0}</td>
           <td>${rendreStatutEnvoiSecretariat(s)}</td>
-          <td><button class="icone" title="Supprimer la session"
-                onclick="supprimerSession('${s.id}')">🗑</button></td>
+          <td><button class="icone" title="Archiver la session : elle sera supprimée automatiquement après 30 jours"
+                onclick="archiverSession('${s.id}')">📦<span class="lib-bouton">Archiver</span></button></td>
         </tr>`).join('') || '<tr><td colspan="11" class="vide">Aucune session pour le moment.</td></tr>'}
       </tbody>
-    </table>`;
+    </table>
+    ${archivees.length ? `
+    <details class="carte" id="sessions-archivees">
+      <summary><b>Archivées (${archivees.length})</b> — supprimées automatiquement 30 jours après leur archivage</summary>
+      <table class="tableau cartes-mobile">
+        <thead><tr><th>Intitulé</th><th>Archivée le</th><th>Suppression dans</th><th></th></tr></thead>
+        <tbody>${archivees.map(s => `
+          <tr>
+            <td data-col="nom">${esc(s.intitule)}</td>
+            <td data-label="Archivée le">${dateFr(s.archivee_le)}</td>
+            <td data-label="Suppression dans"><span class="etat ${joursRestants(s) <= 5 ? 'ko' : 'encours'}">${joursRestants(s)} jour${joursRestants(s) > 1 ? 's' : ''}</span></td>
+            <td class="actions">
+              <button class="principal" onclick="restaurerSession('${s.id}')">Restaurer</button>
+              <button class="danger-doux" onclick="supprimerSession('${s.id}')">Supprimer maintenant</button>
+            </td>
+          </tr>`).join('')}</tbody>
+      </table>
+    </details>` : ''}`;
+}
+
+async function archiverSession(id) {
+  if (!confirmer('Archiver cette session ?\n\nElle quitte la liste et sera supprimée automatiquement, avec ses résultats, 30 jours plus tard. Tu peux la restaurer d\'ici là.')) return;
+  try { await rpc('archiver_session', { p_session_id: id }); }
+  catch (e) { return erreurSupabase('Archivage', e); }
+  toast('Session archivée — suppression automatique dans 30 jours');
+  rendreSessions($('#contenu'));
+}
+async function restaurerSession(id) {
+  try { await rpc('restaurer_session', { p_session_id: id }); }
+  catch (e) { return erreurSupabase('Restauration', e); }
+  toast('Session restaurée');
+  rendreSessions($('#contenu'));
 }
 
 // 2026-09-23 (demande de Jeremy) : pastille de confirmation d'envoi au
@@ -353,7 +390,7 @@ function genererCodeAcces() {
 }
 
 async function supprimerSession(id) {
-  if (!confirmer('Supprimer définitivement cette session et tous ses résultats ?')) return;
+  if (!confirmer('Supprimer définitivement cette session et tous ses résultats ?\n\nCette action est irréversible (la session sera aussi retirée des archives).')) return;
   const { error } = await sb.from('sessions_formation').delete().eq('id', id);
   if (error) return erreurSupabase('Suppression', error);
   toast('Session supprimée');

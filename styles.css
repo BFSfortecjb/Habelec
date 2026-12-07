@@ -655,3 +655,9 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
   .tableau.compact.cartes-mobile td[data-label] { flex-wrap: nowrap; }
   .tableau.compact.cartes-mobile td[data-label]::before { flex: 1 1 auto; font-size: 14px; color: var(--noir); }
 }
+
+/* 2026-12-07 — étape 3 : section « Archivées » (bouton de suppression immédiate discret mais écrit) */
+button.danger-doux { color: var(--rouge); border-color: var(--rouge); background: #fff; }
+button.danger-doux:hover { background: var(--rouge-fond); }
+#sessions-archivees summary { min-height: 44px; display: flex; align-items: center; }
+#sessions-archivees td.actions { display: flex; gap: 8px; flex-wrap: wrap; }
