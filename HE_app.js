@@ -73,11 +73,26 @@ const ONGLETS_ADMIN = new Set(['titres', 'verification', 'organisme', 'comptes']
 // oublié son mot de passe, sans passer par l'administrateur ni par Supabase).
 const ONGLETS_SECRETARIAT = new Set(['motsdepasse']);
 
+// 2026-12-07 (même principe que CACES) : les écrans d'administration sont regroupés sous l'onglet « Organisme »,
+// avec des sous-onglets en pastilles. Il reste Sessions, Banque de questions, Mises en situation, Organisme, Mon compte.
+const GROUPES_ONGLETS = { organisme: ['organisme', 'titres', 'verification', 'comptes', 'motsdepasse'] };
+const LIBELLE_ECRAN = { organisme: 'Réglages', titres: 'Titres', verification: 'Vérification', comptes: 'Comptes', motsdepasse: 'Mots de passe' };
+
+/** Un écran est-il accessible à l'utilisateur connecté ? (règles d'origine, inchangées) */
+function ecranAutorise(id) {
+  if (ONGLETS_ADMIN.has(id)) return S.vision === 'admin';
+  if (ONGLETS_SECRETARIAT.has(id)) return S.vision === 'admin' || S.profil?.role === 'secretariat';
+  return true;
+}
+function sousOnglets(groupe) { return (GROUPES_ONGLETS[groupe] || []).filter(ecranAutorise); }
+function groupeDe(ecran) { return Object.keys(GROUPES_ONGLETS).find(g => sousOnglets(g).includes(ecran)) || ''; }
+
 function ongletsVisibles() {
+  const membres = new Set(Object.values(GROUPES_ONGLETS).flat());
   return Object.entries(ONGLETS).filter(([id]) => {
-    if (ONGLETS_ADMIN.has(id)) return S.vision === 'admin';
-    if (ONGLETS_SECRETARIAT.has(id)) return S.vision === 'admin' || S.profil?.role === 'secretariat';
-    return true;
+    if (id in GROUPES_ONGLETS) return sousOnglets(id).length > 0;
+    if (membres.has(id)) return false;       // écran rangé dans un groupe : pas d'onglet à lui seul
+    return ecranAutorise(id);
   });
 }
 
@@ -112,7 +127,7 @@ function ecranFormateur(cible) {
     S.navRestauree = true;
     const m = navLire();
     if (m) {
-      if (m.ecran && m.ecran !== 'session' && RENDU[m.ecran] && ongletsVisibles().some(([id]) => id === m.ecran)) S.ecran = m.ecran;
+      if (m.ecran && m.ecran !== 'session' && RENDU[m.ecran] && (ongletsVisibles().some(([id]) => id === m.ecran) || sousOnglets(groupeDe(m.ecran) || '-').includes(m.ecran))) S.ecran = m.ecran;
       if (m.session) sessionARouvrir = m.session;
     }
   }
@@ -122,17 +137,24 @@ function ecranFormateur(cible) {
         <span class="badge">${esc(S.organisme?.raison_sociale || '')}</span></div>
       <nav class="onglets">
         ${ongletsVisibles().map(([id, lib]) =>
-          `<button data-onglet="${id}" class="${S.ecran === id ? 'actif' : ''}">${esc(lib)}</button>`).join('')}
+          `<button data-onglet="${id}" class="${(S.ecran === id || groupeDe(S.ecran) === id) ? 'actif' : ''}"${(S.ecran === id || groupeDe(S.ecran) === id) ? ' aria-current="page"' : ''}>${esc(lib)}</button>`).join('')}
       </nav>
       <div class="compte">
         <span>${esc(S.utilisateur.email)}</span>
         <button class="lien" onclick="deconnexion()" title="Se déconnecter">Déconnexion</button>
       </div>
     </header>
+    ${(() => { const g = groupeDe(S.ecran), l = g ? sousOnglets(g) : [];
+      return l.length > 1 ? `<nav class="sous-onglets" aria-label="Sections de ${esc(ONGLETS[g] || g)}">${l.map(id =>
+        `<button data-sous="${id}" class="${S.ecran === id ? 'actif' : ''}"${S.ecran === id ? ' aria-current="page"' : ''}>${esc(LIBELLE_ECRAN[id] || id)}</button>`).join('')}</nav>` : ''; })()}
     <main id="contenu"></main>`;
 
+  $$('.sous-onglets button').forEach(b => b.addEventListener('click', () => {
+    S.ecran = b.dataset.sous; S.session = null; ecranFormateur(cible);
+  }));
   $$('.onglets button').forEach(b => b.addEventListener('click', () => {
-    S.ecran = b.dataset.onglet; S.session = null; ecranFormateur(cible);
+    S.ecran = GROUPES_ONGLETS[b.dataset.onglet] ? sousOnglets(b.dataset.onglet)[0] : b.dataset.onglet;
+    S.session = null; ecranFormateur(cible);
   }));
 
   (RENDU[S.ecran] || rendreSessions)($('#contenu'));
@@ -3698,10 +3720,10 @@ function ouvrirModale(titre, contenuHtml) {
   const d = document.createElement('div');
   d.className = 'modale-fond';
   d.id = 'modale';
-  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', titre);
   d.innerHTML = `<div class="modale">
     <div class="entete-modale"><h3>${esc(titre)}</h3>
-      <button class="icone" onclick="fermerModale()" title="Fermer" aria-label="Fermer">✕</button></div>
+      <button class="icone" onclick="fermerModale()" title="Fermer" aria-label="Fermer la fenêtre">✕ <span class="txt-fermer">Fermer</span></button></div>
     <div class="corps-modale">${contenuHtml}</div></div>`;
   d.addEventListener('click', e => { if (e.target === d) fermerModale(); });
   document.body.appendChild(d);

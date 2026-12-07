@@ -762,3 +762,23 @@ details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
   .entete-session .menu-panel { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
   .entete-session .menu-deroulant:first-of-type .menu-panel { left: auto; right: 0; }
 }
+
+
+/* =====================================================================
+   2026-12-07 — Navigation : onglets regroupés + sous-onglets en pastilles + en-tête mobile
+   (repris de CACES). RETOUR ARRIÈRE : supprimer ce bloc et rétablir HE_app.js précédent.
+   ===================================================================== */
+.sous-onglets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 8px 24px; background: #f4f5f7; border-bottom: 1px solid #dde1e6; }
+.sous-onglets button { min-height: 44px; padding: 6px 16px; border-radius: 22px; border: 1px solid #c9ced6; background: #fff; cursor: pointer; }
+.sous-onglets button.actif { background: var(--jaune); border-color: var(--jaune); font-weight: 700; color: var(--noir); }
+.txt-fermer { font-size: 13px; font-weight: 500; }
+@media (max-width: 700px) {
+  .entete { gap: 8px 12px; }
+  .entete .titre { order: 1; }
+  .entete .compte { order: 2; margin-left: auto; }
+  .entete .onglets { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .entete .onglets::-webkit-scrollbar { display: none; }
+  .onglets button { white-space: nowrap; flex: 0 0 auto; padding: 10px 14px; min-height: 44px; }
+  .sous-onglets { padding: 8px 14px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .sous-onglets button { white-space: nowrap; flex: 0 0 auto; }
+}
