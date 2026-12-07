@@ -207,7 +207,7 @@ async function rendreSessions(zone) {
       <thead><tr><th>Intitulé</th><th>Formateur</th><th>N° Galaxy</th><th>Entreprise</th><th>Début</th><th>Type</th>
         <th>Code d'accès</th><th>Statut</th><th>Stagiaires</th><th>Secrétariat</th><th></th></tr></thead>
       <tbody>${actives.map(s => `
-        <tr>
+        <tr class="${s.est_test ? 'session-test' : ''}">
           <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a>${s.est_test ? ' <span class="puce alerte">TEST</span>' : ''}
             ${libTitres(s.id) ? `<div class="aide">${esc(libTitres(s.id))}</div>` : ''}</td>
           <td>${esc(nomFormateur(s.formateur_id))}</td>
@@ -471,7 +471,7 @@ async function rendreDetailSession(zone) {
 
   zone.innerHTML = `
     <button class="lien" onclick="retour('sessions')">← Toutes les sessions</button>
-    <div class="barre-actions entete-session">
+    <div class="barre-actions entete-session${s.est_test ? ' session-test' : ''}">
       <h2>${esc(s.intitule)} <button class="icone" title="Modifier l'intitulé de la session" aria-label="Modifier l'intitulé de la session" onclick="modifierIntituleSession()">✎</button>
         ${s.statut === 'cloturee' ? '<span class="etat cloturee">🔒 Session clôturée</span>'
           : s.statut === 'ouverte' ? '<span class="etat ok">● Accès stagiaires ouvert</span>'

@@ -810,3 +810,8 @@ details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
 .stat-piste{flex:1;background:#eef1f5;border-radius:6px;height:14px;overflow:hidden}
 .stat-rempli{display:block;height:100%;background:#2b6cb0}
 .stat-mes-chiffres{margin-top:1rem}
+
+/* 2026-12-07 — Sessions TEST : fond violet clair + pastille. RETOUR ARRIÈRE: supprimer ce bloc */
+tr.session-test>td{background:#f3ecfb}
+tr.session-test>td:first-child{box-shadow:inset 4px 0 0 #7e3fbf}
+.entete-session.session-test{background:#f3ecfb;border-left:4px solid #7e3fbf;padding-left:.6rem;border-radius:6px}
