@@ -255,7 +255,8 @@ function rendreQuestionEntrainement(cible) {
           ${q.fondamentale ? '<span class="puce fond">Question fondamentale</span>' : ''}</div>
         <h2>${esc(q.enonce)}${q.choix_multiple
           ? ` <span class="badge-nb-reponses">(${q.reponses.filter(r => r.correcte).length} RÉPONSES)</span>` : ''}</h2>
-        ${q.image_url ? `<img class="vignette-question-qcm" src="${esc(q.image_url)}" alt="Illustration de la question">` : ''}
+        ${q.image_url ? `<img class="vignette-question-qcm" src="${esc(q.image_url)}" alt="Illustration de la question — toucher pour agrandir"
+          role="button" tabindex="0" onclick="agrandirImageQcm(this.src)" onkeydown="if(event.key==='Enter')agrandirImageQcm(this.src)">` : ''}
         ${q.choix_multiple ? `<p class="aide">Coche exactement ${q.reponses.filter(r => r.correcte).length} réponse(s).</p>` : ''}
         <div class="propositions">${q.reponses.map(r => {
           const cochee = q.choix.includes(r.id);
@@ -267,7 +268,7 @@ function rendreQuestionEntrainement(cible) {
           return `<label class="${classe}">
             <input type="${q.choix_multiple ? 'checkbox' : 'radio'}" name="rep" value="${r.id}"
               ${cochee ? 'checked' : ''} ${q.corrige ? 'disabled' : ''}>
-            <span>${esc(r.libelle)}</span></label>`;
+            <span>${q.corrige && r.correcte ? '<b class="marque-ok">✔ Bonne réponse —</b> ' : q.corrige && cochee ? '<b class="marque-ko">✘ Incorrecte —</b> ' : ''}${esc(r.libelle)}</span></label>`;
         }).join('')}</div>
         ${q.corrige ? `<div class="correction-entrainement">
           <p>${reponseCorrecte(q) ? '<b class="ok">✔ Bonne réponse</b>' : '<b class="ko">✘ Réponse incorrecte</b>'}</p>
@@ -275,13 +276,17 @@ function rendreQuestionEntrainement(cible) {
         </div>` : ''}
       </article>
 
-      <footer class="pied-passation">
-        <button ${ENT.index === 0 ? 'disabled' : ''} onclick="naviguerEntrainement(-1)">← Précédente</button>
-        ${!q.corrige
-          ? `<button class="principal" onclick="corrigerQuestionEntrainement()">Vérifier</button>`
-          : ENT.index === qs.length - 1
-            ? `<button class="principal" onclick="finEntrainement()">Voir le résultat</button>`
-            : `<button class="principal" onclick="naviguerEntrainement(1)">Suivante →</button>`}
+      <footer class="barre-passation">
+        <div class="barre-passation-in">
+          <button ${ENT.index === 0 ? 'disabled' : ''} onclick="naviguerEntrainement(-1)" aria-label="Question précédente">← Préc.</button>
+          <button class="liste-q" onclick="ouvrirListeEntrainement()" aria-label="Liste des questions">
+            Liste<br><b>${ENT.index + 1} / ${qs.length}</b></button>
+          ${!q.corrige
+            ? `<button class="principal" onclick="corrigerQuestionEntrainement()">Vérifier</button>`
+            : ENT.index === qs.length - 1
+              ? `<button class="principal" onclick="finEntrainement()">Voir le résultat</button>`
+              : `<button class="principal" onclick="naviguerEntrainement(1)" aria-label="Question suivante">Suivante →</button>`}
+        </div>
       </footer>
     </div>`;
 
@@ -295,6 +300,27 @@ function corrigerQuestionEntrainement() {
   const q = ENT.questions[ENT.index];
   if (!q.choix.length) return toast('Choisis au moins une réponse', 'erreur');
   q.corrige = true;
+  sauvegarderCacheEntrainement();
+  rendreQuestionEntrainement($('#ecran'));
+}
+
+/** Liste des questions (2026-12-07) : ✔ réussie, ✘ ratée, pointillés = pas encore vérifiée. */
+function ouvrirListeEntrainement() {
+  const qs = ENT.questions;
+  const faites = qs.filter(x => x.corrige).length;
+  ouvrirModale('Questions', `
+    <p class="aide">${faites} vérifiée${faites > 1 ? 's' : ''}, ${qs.length - faites} à faire. ✔ réussie · ✘ ratée · pointillés = pas encore vérifiée.</p>
+    <div class="liste-questions">${qs.map((x, i) => {
+      const etat = !x.corrige ? 'afaire' : reponseCorrecte(x) ? 'faite' : 'ratee';
+      const txt = !x.corrige ? 'pas encore vérifiée' : reponseCorrecte(x) ? 'réussie' : 'ratée';
+      return `<button class="case-q ${etat} ${i === ENT.index ? 'courante' : ''}"
+        aria-label="Question ${i + 1}, ${txt}${i === ENT.index ? ', en cours' : ''}"
+        onclick="fermerModale(); allerEntrainement(${i})">${etat === 'faite' ? '✔ ' : etat === 'ratee' ? '✘ ' : ''}${i + 1}</button>`;
+    }).join('')}</div>
+    <div class="pied-modale"><button class="principal" onclick="fermerModale()">Retour à la question ${ENT.index + 1}</button></div>`);
+}
+function allerEntrainement(i) {
+  ENT.index = Math.max(0, Math.min(ENT.questions.length - 1, i));
   sauvegarderCacheEntrainement();
   rendreQuestionEntrainement($('#ecran'));
 }

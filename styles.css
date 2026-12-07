@@ -686,3 +686,8 @@ button.danger-doux:hover { background: var(--rouge-fond); }
 .actions-fin-qcm { display: grid; gap: 8px; margin-top: 12px; }
 .vignette-question-qcm { cursor: zoom-in; }
 @media (max-width: 700px) { .vignette-question-qcm { max-height: 140px; } }
+
+/* 2026-12-07 — QCM d'entraînement / positionnement : marques de correction (forme + couleur) */
+.case-q.ratee { background: var(--rouge-fond); border: 1px solid var(--rouge); color: var(--rouge); }
+.marque-ok { color: var(--vert); }
+.marque-ko { color: var(--rouge); }
