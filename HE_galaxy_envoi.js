@@ -96,35 +96,34 @@ async function ouvrirEnvoiGalaxy() {
     const porteur = (stags || []).find(st => st.galaxy_stagiaire_id && (st.resultats_symbole || []).some(r => r.avis === 'favorable' || r.avis === 'defavorable'));
     if (porteur) lignes.push({ cle: 'drecap' + porteur.id, st: porteur, nature: 'document', def: DOCUMENT_RECAP_GALAXY, recap: true,
       deja: (envois || []).some(e => e.nature === 'document' && e.symbole_code === 'recap') });
-    // Deux tableaux distincts : les résultats (informations) et les documents PDF.
-    const caseEnvoi = (l, sansCode) => `<td style="white-space:nowrap"><input type="checkbox" class="env-coche" ${l.deja || sansCode ? '' : 'checked'} ${sansCode ? 'disabled' : ''}>
-      ${l.deja ? '<span class="aide" title="Déjà envoyé. Cocher pour renvoyer (un document renvoyé est ajouté en double dans Galaxy).">déjà envoyé</span>'
-        : sansCode ? (l.nonCoche ? '<span class="aide">non coché dans Galaxy — non envoyé</span>' : '<span class="aide">code Galaxy manquant</span>') : ''}</td>`;
-    const nomCell = l => `<td style="white-space:nowrap"><b>${esc(l.st.nom)}</b> ${esc(l.st.prenom)}</td>`;
-    const libTheorie = l => l.theorie ? (l.theorie === 'admis' ? 'réussie' : 'échouée') : l.theorieMixte ? 'mixte (non envoyée)' : '—';
-    const lignesRes = lignes.filter(l => l.nature === 'resultat' || l.nature === 'absent');
-    const lignesDoc = [...lignes.filter(l => l.recap), ...lignes.filter(l => l.nature === 'document' && !l.recap)];
-    const htmlRes = lignesRes.map(l => {
-      if (l.nature === 'absent') return `<tr>${nomCell(l)}<td colspan="5" class="aide">Pas de lien Galaxy — faire d'abord « ⇄ Galaxy »</td></tr>`;
-      const sansCode = !l.code || l.nonCoche;
-      return `<tr data-cle="${esc(l.cle)}">${nomCell(l)}<td>${esc(l.libelle)}</td><td><b>${esc(l.code || '?')}</b></td>
-        <td>${l.resultat === 'admis' ? 'admis' : 'non admis'}</td><td>${libTheorie(l)}</td>${caseEnvoi(l, sansCode)}<td class="env-statut aide">—</td></tr>`;
+    // Présentation « grille » alignée sur CACES (2026-12-07) : une ligne par stagiaire, une colonne par type d'envoi.
+    // RETOUR ARRIÈRE : /tmp ou GitHub — version précédente (deux tableaux Résultats / Documents PDF).
+    const pastille = l => l.deja ? ' <span class="etat ok" title="Déjà envoyé. Coche pour renvoyer (un document renvoyé est ajouté en double dans Galaxy).">envoyé</span>' : '';
+    const caseL = (l, libelle, sansCode, motif) => `<div class="env-item" data-cle="${esc(l.cle)}"><label class="case"><input type="checkbox" class="env-coche" ${l.deja || sansCode ? '' : 'checked'} ${sansCode ? 'disabled' : ''}> ${libelle}</label>${pastille(l)}${sansCode ? ` <span class="etat ko">${motif}</span>` : ''}<div class="env-statut aide"></div></div>`;
+    const libTheorie = l => l.theorie ? (l.theorie === 'admis' ? 'théorie réussie' : 'théorie échouée') : l.theorieMixte ? 'théorie mixte (non envoyée)' : '';
+    const cellDoc = (st, genre) => { const l = lignes.find(x => x.cle === `d${genre}${st.id}`); return `<td>${l ? caseL(l, '', false) : '<span class="aide">—</span>'}</td>`; };
+    const htmlGrille = (stags || []).map(st => {
+      const nomHtml = `<td><b>${esc(st.nom)}</b> ${esc(st.prenom)}${st.recyclage ? ' <span class="rec">REC</span>' : ''}${st.galaxy_stagiaire_id ? '' : ' <span class="etat ko" title="Stagiaire non relié à Galaxy : fais d\'abord « ⇄ Galaxy »">non relié à Galaxy</span>'}</td>`;
+      if (!st.galaxy_stagiaire_id) return `<tr>${nomHtml}<td colspan="5"></td></tr>`;
+      const res = lignes.filter(l => l.nature === 'resultat' && l.st.id === st.id);
+      const nbTitres = (st.resultats_symbole || []).length, nbTranches = res.length;
+      const cellRes = res.length ? res.map(l => caseL(l, `<b>${esc(l.code || '?')}</b>${l.libelle && l.libelle !== l.code ? ' ' + esc(l.libelle) : ''} — ${l.resultat === 'admis' ? 'admis' : 'non admis'}${libTheorie(l) ? ` <span class="aide">(${libTheorie(l)})</span>` : ''}`,
+        !l.code || l.nonCoche, l.nonCoche ? 'non coché dans Galaxy' : 'code Galaxy manquant')).join('') : '<span class="aide">aucun résultat tranché</span>';
+      return `<tr>${nomHtml}<td>${nbTranches}/${nbTitres}</td><td>${cellRes}</td>${cellDoc(st, 'avis')}${cellDoc(st, 'preuve')}${cellDoc(st, 'copie')}</tr>`;
     }).join('');
-    const htmlDoc = lignesDoc.map(l => `<tr data-cle="${esc(l.cle)}">${nomCell(l)}<td>${esc(l.def.libelle)}${l.recap ? ' <span class="aide">(tous les stagiaires — déposé une seule fois, sur cette fiche)</span>' : ' (PDF)'}</td>${caseEnvoi(l, false)}<td class="env-statut aide">—</td></tr>`).join('');
-    const tableauRes = lignesRes.length ? `<h3 style="margin:16px 0 6px">Résultats (${lignesRes.filter(l => l.nature === 'resultat').length})</h3>
-      <table class="tableau compact"><thead><tr><th>Stagiaire</th><th>Titre</th><th>Code Galaxy</th><th>Résultat</th><th>Théorie</th><th>Envoyer</th><th>Statut</th></tr></thead><tbody>${htmlRes}</tbody></table>` : '';
-    const tableauDoc = lignesDoc.length ? `<h3 style="margin:18px 0 6px">Documents PDF (${lignesDoc.length})</h3>
-      <table class="tableau compact"><thead><tr><th>Stagiaire</th><th>Document</th><th>Envoyer</th><th>Statut</th></tr></thead><tbody>${htmlDoc}</tbody></table>` : '';
+    const lRecap = lignes.find(l => l.recap);
+    const htmlRecap = lRecap ? caseL(lRecap, 'Récapitulatif de la session <span class="aide">(déposé une seule fois, sur la fiche de ' + esc(lRecap.st.nom) + ')</span>', false) : '';
     ouvrirModale('Envoi vers Galaxy — session ' + esc(s.numero_session_galaxy), `
-      <p class="aide">Résultats titre par titre (catégorie cochée « suivie » automatiquement, date d'obtention <b>${esc(dateObtention || '?')}</b>) et documents PDF : avis d'habilitation avec titre à découper (type ${TYPE_DOCUMENT_AVIS_GALAXY}, visible de l'entreprise), preuve d'examen et copie du QCM (type « Divers », non visibles de l'entreprise). Le contrôle se fait <b>à blanc</b> : rien n'est enregistré dans Galaxy tant que tu n'as pas confirmé l'envoi.</p>
-      ${lignes.length ? tableauRes + tableauDoc : '<p class="vide">Aucun résultat tranché (favorable / défavorable) à envoyer pour l\'instant.</p>'}
+      <p class="aide">Les résultats (catégorie cochée « suivie » automatiquement, date d'obtention <b>${esc(dateObtention || '?')}</b>) et les documents PDF sont déposés dans la fiche Galaxy de chaque stagiaire. Avis d'habilitation avec titre à découper : type ${TYPE_DOCUMENT_AVIS_GALAXY}, visible de l'entreprise ; preuve d'examen et copie du QCM : « Divers », non visibles. Le contrôle se fait <b>à blanc</b> : rien n'est enregistré dans Galaxy tant que tu n'as pas cliqué sur « 2. Envoyer ».</p>
+      ${lignes.length ? `<table class="tableau grille-envoi"><thead><tr><th>Stagiaire</th><th>Titres</th><th>Résultats</th><th>Avis + titre</th><th>Preuve d'examen</th><th>Copie QCM</th></tr></thead><tbody>${htmlGrille}</tbody></table>${htmlRecap}`
+        : '<p class="vide">Aucun résultat tranché (favorable / défavorable) à envoyer pour l\'instant.</p>'}
       <div class="pied-modale"><button type="button" onclick="fermerModale()">Fermer</button>
-        <button type="button" id="btn-env-controle" ${lignes.length ? '' : 'disabled'}>1. Contrôler (à blanc)</button>
-        <button type="button" id="btn-env-reel" class="principal" disabled>2. Envoyer réellement</button></div>`);
+        <button type="button" id="btn-env-controle" ${lignes.length ? '' : 'disabled'}>1. Préparer et contrôler (sans envoyer)</button>
+        <button type="button" id="btn-env-reel" class="principal" disabled>2. Envoyer vers Galaxy</button></div>`);
     if (!lignes.length) return;
 
-    const choisies = () => lignes.filter(l => l.nature !== 'absent' && document.querySelector(`tr[data-cle="${l.cle}"] .env-coche`)?.checked);
-    const statut = (l, txt, cls) => { const td = document.querySelector(`tr[data-cle="${l.cle}"] .env-statut`); if (td) { td.textContent = txt; td.style.color = cls === 'ko' ? '#b2181a' : cls === 'ok' ? '#2e8b57' : ''; } };
+    const choisies = () => lignes.filter(l => l.nature !== 'absent' && document.querySelector(`[data-cle="${l.cle}"] .env-coche`)?.checked);
+    const statut = (l, txt, cls) => { const td = document.querySelector(`[data-cle="${l.cle}"] .env-statut`); if (td) { td.textContent = txt; td.style.color = cls === 'ko' ? '#b2181a' : cls === 'ok' ? '#2e8b57' : ''; } };
     const parametresResultat = l => { const p = { categorie: l.code, resultat: l.resultat, cocher_suivie: 1 }; if (l.resultat === 'admis' && dateObtention) p.date_obtention = dateObtention; if (l.theorie) p.resultat_theorie = l.theorie; return p; };
     const lancer = async (confirmer) => {
       const aEnvoyer = choisies(); let erreurs = 0;

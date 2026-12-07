@@ -815,3 +815,12 @@ details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
 tr.session-test>td{background:#f3ecfb}
 tr.session-test>td:first-child{box-shadow:inset 4px 0 0 #7e3fbf}
 .entete-session.session-test{background:#f3ecfb;border-left:4px solid #7e3fbf;padding-left:.6rem;border-radius:6px}
+
+/* 2026-12-07 — Envoi Galaxy en grille (comme CACES). RETOUR ARRIÈRE: supprimer ce bloc */
+.grille-envoi td{vertical-align:top}
+.grille-envoi .env-item{margin:.2rem 0}
+.grille-envoi .env-statut:empty{display:none}
+.grille-envoi .env-statut{font-size:.8rem}
+.grille-envoi th{white-space:nowrap}
+.grille-envoi .case{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.25rem .4rem}
+.grille-envoi .case b{white-space:nowrap}
