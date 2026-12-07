@@ -90,6 +90,7 @@ function groupeDe(ecran) { return Object.keys(GROUPES_ONGLETS).find(g => sousOng
 function ongletsVisibles() {
   const membres = new Set(Object.values(GROUPES_ONGLETS).flat());
   return Object.entries(ONGLETS).filter(([id]) => {
+    if (id === 'moncompte') return false;      // accessible par la bulle « Compte »
     if (id in GROUPES_ONGLETS) return sousOnglets(id).length > 0;
     if (membres.has(id)) return false;       // écran rangé dans un groupe : pas d'onglet à lui seul
     return ecranAutorise(id);
@@ -127,7 +128,7 @@ function ecranFormateur(cible) {
     S.navRestauree = true;
     const m = navLire();
     if (m) {
-      if (m.ecran && m.ecran !== 'session' && RENDU[m.ecran] && (ongletsVisibles().some(([id]) => id === m.ecran) || sousOnglets(groupeDe(m.ecran) || '-').includes(m.ecran))) S.ecran = m.ecran;
+      if (m.ecran && m.ecran !== 'session' && RENDU[m.ecran] && (ongletsVisibles().some(([id]) => id === m.ecran) || m.ecran === 'moncompte' || sousOnglets(groupeDe(m.ecran) || '-').includes(m.ecran))) S.ecran = m.ecran;
       if (m.session) sessionARouvrir = m.session;
     }
   }
@@ -140,8 +141,13 @@ function ecranFormateur(cible) {
           `<button data-onglet="${id}" class="${(S.ecran === id || groupeDe(S.ecran) === id) ? 'actif' : ''}"${(S.ecran === id || groupeDe(S.ecran) === id) ? ' aria-current="page"' : ''}>${esc(lib)}</button>`).join('')}
       </nav>
       <div class="compte">
-        <span>${esc(S.utilisateur.email)}</span>
-        <button class="lien" onclick="deconnexion()" title="Se déconnecter">Déconnexion</button>
+        <details class="menu-deroulant menu-compte">
+          <summary class="btn-menu ${S.ecran === 'moncompte' ? 'actif' : ''}" aria-label="Mon compte">👤 Compte ▾</summary>
+          <div class="menu-panel menu-panel-droite">
+            <p class="aide compte-email">${esc(S.utilisateur.email)}</p>
+            <button onclick="fermerMenus(); S.ecran = 'moncompte'; S.session = null; ecranFormateur($('#ecran'))">👤 Mon profil et mon compte</button>
+            <button onclick="fermerMenus(); deconnexion()">⎋ Déconnexion</button>
+          </div></details>
       </div>
     </header>
     ${(() => { const g = groupeDe(S.ecran), l = g ? sousOnglets(g) : [];

@@ -703,9 +703,9 @@ html { scroll-padding-top: 80px; scroll-padding-bottom: 90px; }                 
 .tableau td, .tableau th, .carte, .corps-modale { overflow-wrap: anywhere; }                     /* E7 */
 .barre-actions > * { min-width: 0; }
 /* En-tête : les onglets passent à la ligne au lieu de se chevaucher (correctif 2026-12-07) */
-.entete .onglets { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
+.entete .onglets { flex: 1 1 0; flex-wrap: wrap; min-width: 0; }
 .onglets button { white-space: nowrap; }
-.entete .compte { flex-wrap: wrap; min-width: 0; }
+.entete .compte { flex: 0 0 auto; white-space: nowrap; }
 .entete .compte span { overflow-wrap: anywhere; }
 .toast { display: flex; align-items: flex-start; gap: 10px; }
 .toast span { flex: 1; }
@@ -775,10 +775,24 @@ details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
 @media (max-width: 700px) {
   .entete { gap: 8px 12px; }
   .entete .titre { order: 1; }
-  .entete .compte { order: 2; margin-left: auto; }
+  .entete .compte { order: 2; margin-left: auto; white-space: normal; flex-wrap: wrap; justify-content: flex-end; }
   .entete .onglets { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
   .entete .onglets::-webkit-scrollbar { display: none; }
   .onglets button { white-space: nowrap; flex: 0 0 auto; padding: 10px 14px; min-height: 44px; }
   .sous-onglets { padding: 8px 14px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .sous-onglets button { white-space: nowrap; flex: 0 0 auto; }
 }
+
+/* En-tête compact sur écran moyen : une seule ligne (l'e-mail se lit dans « Mon compte ») */
+.entete .badge { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+@media (min-width: 701px) and (max-width: 1500px) {
+  .entete { gap: 12px; }
+  .onglets button { padding: 8px 10px; }
+}
+
+/* Bulle « Compte » : profil + déconnexion */
+.menu-compte > summary.btn-menu.actif { background: var(--jaune-fond); border-color: var(--jaune); font-weight: 700; }
+.menu-panel-droite { left: auto; right: 0; min-width: 240px; }
+.compte-email { margin: 4px 12px 6px; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .entete .menu-panel-droite { top: calc(100% + 4px); bottom: auto; } }
+@media (max-width: 700px) { .entete .badge { max-width: 120px; } .entete .titre { white-space: nowrap; } }
