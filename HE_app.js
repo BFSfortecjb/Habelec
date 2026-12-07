@@ -71,12 +71,12 @@ const ONGLETS_ADMIN = new Set(['titres', 'verification', 'organisme', 'comptes']
 // Onglet ouvert au rôle Secrétariat en plus de l'administrateur (2026-09-09,
 // demande de Jeremy : la secrétaire doit pouvoir débloquer un formateur qui a
 // oublié son mot de passe, sans passer par l'administrateur ni par Supabase).
-const ONGLETS_SECRETARIAT = new Set(['motsdepasse']);
+const ONGLETS_SECRETARIAT = new Set(['motsdepasse', 'statistiques']);
 
 // 2026-12-07 (même principe que CACES) : les écrans d'administration sont regroupés sous l'onglet « Organisme »,
 // avec des sous-onglets en pastilles. Il reste Sessions, Banque de questions, Mises en situation, Organisme, Mon compte.
-const GROUPES_ONGLETS = { organisme: ['organisme', 'titres', 'verification', 'comptes', 'motsdepasse'] };
-const LIBELLE_ECRAN = { organisme: 'Réglages', titres: 'Titres', verification: 'Vérification', comptes: 'Comptes', motsdepasse: 'Mots de passe' };
+const GROUPES_ONGLETS = { organisme: ['organisme', 'titres', 'verification', 'statistiques', 'comptes', 'motsdepasse'] };
+const LIBELLE_ECRAN = { organisme: 'Réglages', titres: 'Titres', verification: 'Vérification', statistiques: 'Statistiques', comptes: 'Comptes', motsdepasse: 'Mots de passe' };
 
 /** Un écran est-il accessible à l'utilisateur connecté ? (règles d'origine, inchangées) */
 function ecranAutorise(id) {
@@ -105,6 +105,7 @@ const RENDU = {
   titres:       rendreTitres,
   verification: rendreVerification,
   organisme:    rendreOrganisme,
+  statistiques: rendreStatistiques,
   comptes:      rendreComptes,
   motsdepasse:  rendreMotsDePasse,
   moncompte:    rendreMonCompte,
@@ -3296,6 +3297,7 @@ async function rendreMonCompte(zone) {
     toast('Signature enregistrée');
     await chargerProfil();
   });
+  rendreMesChiffres(zone);
 }
 
 /* ============ 8 bis. Onglet Vérification (admin) ======================

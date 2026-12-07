@@ -796,3 +796,17 @@ details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
 .compte-email { margin: 4px 12px 6px; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .entete .menu-panel-droite { top: calc(100% + 4px); bottom: auto; } }
 @media (max-width: 700px) { .entete .badge { max-width: 120px; } .entete .titre { white-space: nowrap; } }
+
+/* 2026-12-07 — Statistiques. RETOUR ARRIÈRE: supprimer ce bloc */
+.stat-filtres{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.5rem 0 1rem}
+.stat-filtres label{display:flex;flex-direction:column;font-size:.85rem;gap:.2rem}
+.stat-tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;margin-bottom:1rem}
+.stat-tuile{border:1px solid #d0d5dd;border-radius:10px;padding:.7rem;display:flex;flex-direction:column;background:#fff}
+.stat-tuile strong{font-size:1.6rem;line-height:1.1}.stat-tuile span{font-size:.8rem;color:#555}
+.stat-suivi{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem 1.2rem}
+.stat-alerte{color:#b42318}
+.stat-barre{display:flex;align-items:center;gap:.5rem;margin:.25rem 0}
+.stat-lib{width:5.5rem;font-size:.8rem}.stat-val{width:2.5rem;font-size:.85rem}
+.stat-piste{flex:1;background:#eef1f5;border-radius:6px;height:14px;overflow:hidden}
+.stat-rempli{display:block;height:100%;background:#2b6cb0}
+.stat-mes-chiffres{margin-top:1rem}
