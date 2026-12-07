@@ -538,3 +538,87 @@ details h4 { margin-top: 14px; font-size: 13px; color: var(--gris-doux); }
 .grille-noms .nom.nom-sans-titre { border-style: dashed; opacity: .75; }
 .grille-noms .nom.nom-sans-titre small { color: #b2181a; }
 @media (max-width: 520px) { .grille-titres .ent-titres, .grille-titres .ligne-titres { grid-template-columns: 74px 1fr 1fr; } }
+
+
+/* =====================================================================
+   2026-12-07 — Ergonomie, étape 1 (règles communes REGLES_COMMUNES_ERGONOMIE)
+   Bloc volontairement placé en fin de feuille : il complète / corrige les
+   règles ci-dessus sans les réécrire. RETOUR ARRIÈRE : supprimer tout ce
+   bloc (jusqu'à la fin du fichier).
+     E1  zones tactiles >= 44 px        E5  texte >= 16 px (saisie)
+     E26 contrastes AA                   E27 la couleur ne sert jamais seule
+     E7  pas de défilement horizontal de la page
+   ===================================================================== */
+:root {
+  --jaune-texte: #8a5a00;   /* texte sur fond jaune clair : ~5,6:1 (l'ancien --jaune-fonce ~2,7:1) */
+  --orange-texte: #a34d00;  /* texte sur fond orange clair / blanc : >= 4,5:1 */
+}
+body { font-size: 16px; }
+
+/* --- E1 : zones tactiles ------------------------------------------- */
+button, .bouton-fichier { min-height: 44px; }
+button.icone { min-width: 44px; min-height: 44px; font-size: 18px; }
+button.lien { min-height: 44px; padding: 8px 6px; }
+.onglets button { min-height: 44px; }
+.pastille { width: 44px; height: 44px; font-size: 14px; }
+label.case { min-height: 44px; margin-right: 18px; }
+label.case input, .proposition input { width: 22px; height: 22px; }
+.grille .case-note { width: 52px; }
+.grille .case-note input { width: 24px; height: 24px; }
+.puce-titre span { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; font-size: 15px; }
+.formulaire input[type=text], .formulaire input[type=email], .formulaire input[type=password],
+.formulaire input[type=number], .formulaire select, .formulaire textarea, .connexion input,
+.stagiaire-accueil input, .ligne-reponse input[type=text], .entete-mise select {
+  min-height: 44px; font-size: 16px;      /* E5 : 16 px évite aussi le zoom automatique sur iPhone */
+}
+.formulaire textarea, .pied-epreuve textarea { font-size: 16px; }
+
+/* --- E26 : contrastes ------------------------------------------------ */
+.etat.encours, .etat.avertissement, .puce.alerte, .badge-nb-reponses,
+.question .theme, .recorrection .aide.alerte { color: var(--jaune-texte); }
+.puce.titre-orange-clair { color: var(--orange-texte); }
+.etat, .puce { font-size: 14px; }
+.aide, .explication { font-size: 14px; }
+.compte, .progression { font-size: 14px; }
+.tableau th { font-size: 13px; }
+
+/* --- Focus visible au clavier (E30) ---------------------------------- */
+button:focus-visible, a:focus-visible, summary:focus-visible,
+select:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--noir); outline-offset: 2px;
+}
+
+/* --- E27 : recyclage = étiquette écrite, plus seulement couleur bleue --- */
+.rec {
+  display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 6px;
+  border: 1px solid #1d5fd6; color: #1d5fd6; background: #eef3fd;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; vertical-align: middle;
+}
+
+/* --- Puces titre en deux repères T / P (forme + couleur) --------------- */
+.puce-tp {
+  display: inline-flex; align-items: center; gap: 6px; margin: 3px 4px 3px 0;
+  min-height: 40px; padding: 3px 10px; border-radius: 22px;
+  background: #fff; border: 2px solid var(--gris-bord); font-size: 14px;
+}
+.puce-tp b { font-weight: 700; color: var(--noir); }
+.puce-tp.fav { border: 2px solid var(--vert); }
+.puce-tp.def { border: 2px dashed var(--rouge); }
+.puce-tp.nd  { border: 2px dotted var(--gris-doux); }
+.puce-tp .m { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.puce-tp .m.ok   { background: var(--vert-fond);  color: var(--vert); }
+.puce-tp .m.ko   { background: var(--rouge-fond); color: var(--rouge); }
+.puce-tp .m.wait { background: var(--gris-fond);  color: var(--gris-fonce); }
+
+/* --- Boutons d'action de la liste stagiaires : libellé écrit ------------ */
+.tableau td.actions { white-space: normal; }
+.tableau td.actions button.icone { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 4px 8px; }
+.lib-bouton { display: block; font-size: 11px; font-weight: 600; color: var(--gris); margin-top: 2px; }
+
+/* --- E7 : le défilement horizontal reste DANS le tableau, jamais dans la page --- */
+@media (max-width: 700px) {
+  .tableau { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .modale-fond { padding: 12px 8px; }
+  #toasts { left: 12px; right: 12px; bottom: 12px; }
+  .toast { max-width: none; }
+}

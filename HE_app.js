@@ -486,11 +486,11 @@ async function rendreDetailSession(zone) {
     </div>
 
     <table class="tableau">
-      <thead><tr><th>Nom</th><th>Prénom</th><th>Fonction</th><th>Titres visés</th>
-        <th>Domaines</th><th>Théorie</th><th>Pratique</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Nom</th><th>Prénom</th><th>Titres visés</th>
+        <th>Théorie</th><th>Pratique</th><th>Actions</th></tr></thead>
       <tbody>${(stagiaires || []).map(st =>
         ligneStagiaire(st, suiviPar[st.id], resultatsParStagiaire[st.id] || {})).join('')
-        || '<tr><td colspan="8" class="vide">Aucun stagiaire. Ajoute-les un par un ou importe un fichier Excel.</td></tr>'}
+        || '<tr><td colspan="6" class="vide">Aucun stagiaire. Ajoute-les un par un ou importe un fichier Excel.</td></tr>'}
       </tbody>
     </table>`;
   if (s.numero_session_galaxy) chargerPresencesGalaxy($('#zone-presences-galaxy'), s, stagiaires || []);
@@ -563,6 +563,24 @@ function classeTitre(resultat) {
   return 'titre-orange-clair'; // t && !p
 }
 
+// Puce « titre visé » en deux repères (2026-12-07, étape 1 ergonomie) :
+// T = théorie, P = pratique ; chaque repère a une FORME en plus de la couleur
+// (✓ réussi, ✕ échoué, ○ en attente), conformément à la règle « la couleur
+// ne sert jamais seule ». Contour plein = titre favorable (T et P réussies),
+// pointillés = au moins un volet échoué, points = pas encore décidé.
+// Purement visuel : classeTitre() et LIBELLE_CLASSE_TITRE restent inchangés.
+function reperTP(v) {
+  return v === true ? ['ok', '✓'] : v === false ? ['ko', '✕'] : ['wait', '○'];
+}
+function puceTitreTP(x) {
+  const t = x.res ? x.res.theorie_ok : null, p = x.res ? x.res.pratique_ok : null;
+  const [ct, gt] = reperTP(t === undefined ? null : t), [cp, gp] = reperTP(p === undefined ? null : p);
+  const contour = (t === true && p === true) ? 'fav' : (t === false || p === false) ? 'def' : 'nd';
+  const libelle = LIBELLE_CLASSE_TITRE[x.classe] || 'Non évalué';
+  return `<span class="puce-tp ${contour}" role="img" aria-label="${esc(x.libelle)} : ${esc(libelle)}" title="${esc(libelle)}">`
+    + `<b>${esc(x.libelle)}</b><span class="m ${ct}">T ${gt}</span><span class="m ${cp}">P ${gp}</span></span>`;
+}
+
 // Libellé humain associé à chaque classe (info-bulle des puces).
 const LIBELLE_CLASSE_TITRE = {
   'titre-gris-clair': 'En attente (pas encore évalué)',
@@ -627,6 +645,7 @@ function ligneStagiaire(st, suivi, resultatsSymboles) {
   const symb = (st.stagiaire_symboles || []).map(x => ({
     code: x.symbole_code, libelle: libelleSymbole(x.symbole_code),
     classe: classeTitre((resultatsSymboles || {})[x.symbole_code]),
+    res: (resultatsSymboles || {})[x.symbole_code],
   }));
   let theorie = '<span class="etat neutre">à générer</span>';
   if (suivi?.statut_theorie === 'corrigee') {
@@ -644,19 +663,17 @@ function ligneStagiaire(st, suivi, resultatsSymboles) {
     : '<span class="etat neutre">—</span>';
 
   return `<tr>
-    <td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.nom)}</td><td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.prenom)}</td><td>${esc(st.fonction)}</td>
-    <td>${symb.map(x => `<span class="puce ${x.classe}" title="${esc(LIBELLE_CLASSE_TITRE[x.classe] || 'Non évalué')}">${esc(x.libelle)}</span>`)
-      .join(' ') || '<i>aucun</i>'}</td>
-    <td>${(st.domaines || []).join(', ')}</td>
+    <td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.nom)}</td><td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.prenom)}${st.recyclage ? ' <span class="rec" title="Recyclage">REC</span>' : ''}</td>
+    <td>${symb.map(x => puceTitreTP(x)).join(' ') || '<i>aucun</i>'}</td>
     <td>${theorie}</td><td>${prat}</td>
     <td class="actions">
       <button class="icone" title="Plus d'actions (modifier, avis, documents, suppression...)"
-        onclick="ouvrirActionsStagiaire('${st.id}', '${escJs(st.nom)}', '${escJs(st.prenom)}', ${st.evaluation_externe ? 'true' : 'false'})">👁</button>
-      <button class="icone" title="Évaluation pratique" onclick="ouvrirPratique('${st.id}')">🔧</button>
+        onclick="ouvrirActionsStagiaire('${st.id}', '${escJs(st.nom)}', '${escJs(st.prenom)}', ${st.evaluation_externe ? 'true' : 'false'})">👁<span class="lib-bouton">Plus</span></button>
+      <button class="icone" title="Évaluation pratique" onclick="ouvrirPratique('${st.id}')">🔧<span class="lib-bouton">Pratique</span></button>
       <button class="icone" title="QCM de rattrapage : uniquement sur le(s) titre(s) en échec au premier passage"
-        onclick="proposerRattrapage('${st.id}')">🔁</button>
+        onclick="proposerRattrapage('${st.id}')">🔁<span class="lib-bouton">Rattrapage</span></button>
       <button class="icone" title="Préconisation du formateur en cas d'échec (affichée sur l'avis)"
-        onclick="saisirPreconisations('${st.id}')">✏️</button>
+        onclick="saisirPreconisations('${st.id}')">✏️<span class="lib-bouton">Préconisation</span></button>
     </td></tr>`;
 }
 
@@ -1704,6 +1721,9 @@ async function voirJournalSession(sessionId) {
     reponse_saisie_formateur: 'Réponse saisie par le formateur',
     cle_question_corrigee: 'Clé de question corrigée',
     generation: 'Titre d\'habilitation généré',
+    preconisation_ajoutee: '📝 Préconisation ajoutée',
+    preconisation_modifiee: '📝 Préconisation modifiée',
+    preconisation_supprimee: '📝 Préconisation supprimée',
     envoi_secretariat_demande: '✉️ Envoi secrétariat demandé',
     envoi_secretariat_reussi: '✅ Envoi secrétariat réussi',
     envoi_secretariat_echec: '❌ Envoi secrétariat échoué',
@@ -1736,6 +1756,14 @@ function detailJournal(l) {
   }
   if (l.action === 'cle_question_corrigee') {
     return `Question n°${esc(d.question_numero)} — « ${esc((d.question_enonce || '').slice(0, 80))} »`;
+  }
+  if (l.action === 'preconisation_ajoutee' || l.action === 'preconisation_modifiee' || l.action === 'preconisation_supprimee') {
+    const avant = d.avant ? ` — avant : « ${esc(d.avant)} »` : '';
+    return `Titre ${esc(d.symbole_code)}${l.action === 'preconisation_supprimee' ? ' — supprimée' : ` : « ${esc(d.apres)} »`}${l.action === 'preconisation_modifiee' ? avant : ''}`;
+  }
+  if (l.action === 'generation') {
+    const sy = Array.isArray(d.symboles) ? d.symboles : [];
+    return sy.length ? `Titres : ${esc(sy.join(', '))}` : '<i>aucun titre sur le document</i>';
   }
   if (l.action === 'envoi_secretariat_demande') {
     return `${esc(d.nb_stagiaires)} stagiaire(s) sélectionné(s)`;
@@ -3602,11 +3630,24 @@ function ouvrirModale(titre, contenuHtml) {
   const d = document.createElement('div');
   d.className = 'modale-fond';
   d.id = 'modale';
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
   d.innerHTML = `<div class="modale">
     <div class="entete-modale"><h3>${esc(titre)}</h3>
-      <button class="icone" onclick="fermerModale()" title="Fermer">✕</button></div>
+      <button class="icone" onclick="fermerModale()" title="Fermer" aria-label="Fermer">✕</button></div>
     <div class="corps-modale">${contenuHtml}</div></div>`;
   d.addEventListener('click', e => { if (e.target === d) fermerModale(); });
   document.body.appendChild(d);
+  // Étape 1 ergonomie (2026-12-07) : le focus entre dans la fenêtre, Échap la ferme,
+  // et le focus revient sur le bouton qui l'avait ouverte.
+  d._retourFocus = document.activeElement;
+  d.querySelector('.entete-modale button')?.focus();
 }
-function fermerModale() { document.getElementById('modale')?.remove(); }
+function fermerModale() {
+  const m = document.getElementById('modale');
+  const retour = m && m._retourFocus;
+  m?.remove();
+  if (retour && retour.isConnected && retour.focus) { try { retour.focus(); } catch (e) {} }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('modale')) fermerModale();
+});
