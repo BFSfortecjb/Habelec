@@ -661,3 +661,28 @@ button.danger-doux { color: var(--rouge); border-color: var(--rouge); background
 button.danger-doux:hover { background: var(--rouge-fond); }
 #sessions-archivees summary { min-height: 44px; display: flex; align-items: center; }
 #sessions-archivees td.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+
+/* =====================================================================
+   2026-12-07 — Écran du stagiaire : barre de navigation fixe en bas,
+   liste des questions, garde-fou de fin, image agrandissable.
+   RETOUR ARRIÈRE : supprimer ce bloc et rétablir HE_qcm.js précédent.
+   ===================================================================== */
+.passation { padding-bottom: 84px; }
+.barre-passation {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff;
+  border-top: 1px solid var(--gris-bord); padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+.barre-passation-in { max-width: 800px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1.3fr; gap: 8px; align-items: center; }
+.barre-passation button { min-height: 48px; white-space: nowrap; }
+.barre-passation .liste-q { border: none; background: none; line-height: 1.2; font-size: 14px; color: var(--gris-doux); min-width: 84px; }
+.barre-passation .liste-q b { color: var(--noir); font-size: 15px; }
+.etat-sauvegarde { margin: 8px 0 0; font-size: 13px; color: var(--vert); min-height: 1.2em; }
+.liste-questions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0; }
+.case-q { min-height: 48px; padding: 0; font-weight: 600; border-radius: 8px; }
+.case-q.faite { background: var(--vert-fond); border: 1px solid var(--vert); color: var(--vert); }
+.case-q.afaire { background: #fff; border: 1px dashed var(--gris-doux); }
+.case-q.courante { outline: 3px solid var(--noir); outline-offset: 1px; }
+.actions-fin-qcm { display: grid; gap: 8px; margin-top: 12px; }
+.vignette-question-qcm { cursor: zoom-in; }
+@media (max-width: 700px) { .vignette-question-qcm { max-height: 140px; } }

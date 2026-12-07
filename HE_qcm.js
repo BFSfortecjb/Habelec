@@ -211,7 +211,8 @@ function rendreQuestion(cible) {
           ${Q.sujet.fondamentales_actives && q.fondamentale ? '<span class="puce fond">Question fondamentale</span>' : ''}</div>
         <h2>${esc(q.enonce)}${q.choix_multiple
           ? ` <span class="badge-nb-reponses">(${q.nb_bonnes_reponses || 2} RÉPONSES)</span>` : ''}</h2>
-        ${q.image_url ? `<img class="vignette-question-qcm" src="${esc(q.image_url)}" alt="Illustration de la question">` : ''}
+        ${q.image_url ? `<img class="vignette-question-qcm" src="${esc(q.image_url)}" alt="Illustration de la question — toucher pour agrandir"
+          role="button" tabindex="0" onclick="agrandirImageQcm(this.src)" onkeydown="if(event.key==='Enter')agrandirImageQcm(this.src)">` : ''}
         ${q.choix_multiple ? `<p class="aide">Coche exactement ${q.nb_bonnes_reponses || 2} réponse(s).</p>` : ''}
         <div class="propositions">${q.reponses.map(r => `
           <label class="proposition ${(q.reponse_donnee || []).includes(r.id) ? 'choisie' : ''}">
@@ -219,17 +220,18 @@ function rendreQuestion(cible) {
               ${(q.reponse_donnee || []).includes(r.id) ? 'checked' : ''}>
             <span>${esc(r.libelle)}</span>
           </label>`).join('')}</div>
+        <p class="etat-sauvegarde" id="etat-sauvegarde" aria-live="polite">${(q.reponse_donnee || []).length ? '✓ Réponse enregistrée sur cet appareil' : ''}</p>
       </article>
 
-      <footer class="pied-passation">
-        <button ${Q.index === 0 ? 'disabled' : ''} onclick="naviguerQcm(-1)">← Précédente</button>
-        <div class="pastilles">${qs.map((x, i) => `
-          <button class="pastille ${i === Q.index ? 'actif' : ''} ${(x.reponse_donnee || []).length ? 'faite' : ''}"
-            title="Question ${i + 1}"
-            onclick="allerQuestion(${i})">${i + 1}</button>`).join('')}</div>
-        ${Q.index === qs.length - 1
-          ? `<button class="principal" onclick="terminerQcm()">Terminer</button>`
-          : `<button onclick="naviguerQcm(1)">Suivante →</button>`}
+      <footer class="barre-passation">
+        <div class="barre-passation-in">
+          <button ${Q.index === 0 ? 'disabled' : ''} onclick="naviguerQcm(-1)" aria-label="Question précédente">← Préc.</button>
+          <button class="liste-q" onclick="ouvrirListeQuestions()" aria-label="Liste des questions">
+            Liste<br><b>${Q.index + 1} / ${qs.length}</b></button>
+          ${Q.index === qs.length - 1
+            ? `<button class="principal" onclick="terminerQcm()">Terminer</button>`
+            : `<button class="principal" onclick="naviguerQcm(1)" aria-label="Question suivante">Suivante →</button>`}
+        </div>
       </footer>
     </div>`;
 
@@ -250,6 +252,8 @@ function enregistrerReponseLocale() {
     p.classList.toggle('choisie', p.querySelector('input').checked));
   sauvegarderCacheReponses();
   rafraichirBarreEtPastilles();
+  const et = document.getElementById('etat-sauvegarde');
+  if (et) et.textContent = choix.length ? '✓ Réponse enregistrée sur cet appareil' : '';
 }
 
 /** Tente d'enregistrer UNE réponse côté serveur, avec plusieurs essais (courte
@@ -294,10 +298,39 @@ function allerQuestion(i) {
 }
 
 async function terminerQcm() {
-  const restantes = Q.sujet.questions.filter(x => !(x.reponse_donnee || []).length).length;
-  if (restantes && !confirmer(
-    `${restantes} question(s) sans réponse.\nTerminer quand même ?`)) return;
+  const sans = Q.sujet.questions.map((x, i) => (x.reponse_donnee || []).length ? 0 : i + 1).filter(Boolean);
+  if (sans.length) {
+    // 2026-12-07 : garde-fou lisible — les numéros des questions oubliées, bouton sûr en premier.
+    ouvrirModale('Terminer le QCM ?', `
+      <p><b>⚠ ${sans.length} question${sans.length > 1 ? 's' : ''} sans réponse : ${sans.join(', ')}.</b></p>
+      <p class="aide">Une fois terminé, tu ne peux plus modifier tes réponses.</p>
+      <div class="actions-fin-qcm">
+        <button class="principal" onclick="fermerModale(); allerQuestion(${sans[0] - 1})">Revenir aux questions sans réponse</button>
+        <button onclick="fermerModale(); envoyerReponsesEtTerminer()">Terminer quand même</button>
+      </div>`);
+    return;
+  }
   await envoyerReponsesEtTerminer();
+}
+
+/** Liste des questions (2026-12-07) : grille de cases de 44 px, ✓ = répondue (la forme double la couleur). */
+function ouvrirListeQuestions() {
+  const qs = Q.sujet.questions;
+  const nb = qs.filter(x => (x.reponse_donnee || []).length).length;
+  ouvrirModale('Questions', `
+    <p class="aide">${nb} répondue${nb > 1 ? 's' : ''}, ${qs.length - nb} à faire. ✓ = répondue · pointillés = pas encore répondue.</p>
+    <div class="liste-questions">${qs.map((x, i) => {
+      const fait = (x.reponse_donnee || []).length > 0;
+      return `<button class="case-q ${fait ? 'faite' : 'afaire'} ${i === Q.index ? 'courante' : ''}"
+        aria-label="Question ${i + 1}, ${fait ? 'répondue' : 'pas encore répondue'}${i === Q.index ? ', en cours' : ''}"
+        onclick="fermerModale(); allerQuestion(${i})">${fait ? '✓ ' : ''}${i + 1}</button>`;
+    }).join('')}</div>
+    <div class="pied-modale"><button class="principal" onclick="fermerModale()">Retour à la question ${Q.index + 1}</button></div>`);
+}
+
+function agrandirImageQcm(src) {
+  ouvrirModale('Illustration', `<img src="${esc(src)}" alt="Illustration de la question" style="max-width:100%;height:auto;display:block;margin:0 auto">
+    <div class="pied-modale"><button class="principal" onclick="fermerModale()">Fermer</button></div>`);
 }
 
 /** 2026-09-05 : c'est ICI que toutes les réponses gardées en cache local
@@ -378,7 +411,7 @@ function demarrerChrono() {
     const min = Math.floor(reste / 60000), sec = Math.floor((reste % 60000) / 1000);
     const el = document.getElementById('chrono');
     if (el) {
-      el.textContent = `${min}:${String(sec).padStart(2, '0')}`;
+      el.textContent = `${reste < 300000 ? '⚠' : '⏱'} ${min}:${String(sec).padStart(2, '0')}`;
       el.className = reste < 300000 ? 'urgent' : '';
     }
     if (reste <= 0) { clearInterval(Q.minuteur); toast('Temps écoulé'); envoyerReponsesEtTerminer(); }
