@@ -3686,5 +3686,16 @@ function fermerModale() {
   if (retour && retour.isConnected && retour.focus) { try { retour.focus(); } catch (e) {} }
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('modale')) fermerModale();
+  const m = document.getElementById('modale');
+  if (!m) return;
+  if (e.key === 'Escape') return fermerModale();
+  if (e.key === 'Tab') {   // E30 : Tab reste à l'intérieur de la fenêtre
+    const f = [...m.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select, textarea, summary, [tabindex="0"]')]
+      .filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const premier = f[0], dernier = f[f.length - 1];
+    if (!m.contains(document.activeElement)) { premier.focus(); e.preventDefault(); }
+    else if (e.shiftKey && document.activeElement === premier) { dernier.focus(); e.preventDefault(); }
+    else if (!e.shiftKey && document.activeElement === dernier) { premier.focus(); e.preventDefault(); }
+  }
 });

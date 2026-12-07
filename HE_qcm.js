@@ -80,7 +80,7 @@ async function ecranStagiaire(cible) {
       <form id="form-code" class="carte">
         <label>Code de la session
           <input name="code" maxlength="10" required autocapitalize="characters"
-                 autocomplete="off" placeholder="Ex. KJ4M7P" class="saisie-code">
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Ex. KJ4M7P" class="saisie-code">
         </label>
         <button class="principal" type="submit">Continuer</button>
       </form>

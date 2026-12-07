@@ -76,11 +76,36 @@ function escJs(v) {
 function toast(message, type = 'ok', duree = 4000) {
   const d = document.createElement('div');
   d.className = 'toast ' + type;
-  d.textContent = message;
+  const t = document.createElement('span');
+  t.textContent = message;
+  d.appendChild(t);
+  if (type === 'erreur') {
+    // 2026-12-07 (E22) : une erreur reste affichée jusqu'à fermeture — seules les confirmations disparaissent seules.
+    d.setAttribute('role', 'alert');
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'toast-fermer'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'Fermer le message d\'erreur');
+    x.onclick = () => d.remove();
+    d.appendChild(x);
+    $('#toasts').appendChild(d);
+    return;
+  }
+  d.setAttribute('role', 'status');
   $('#toasts').appendChild(d);
   setTimeout(() => d.classList.add('sortie'), duree - 400);
   setTimeout(() => d.remove(), duree);
 }
+
+// 2026-12-07 (E29) : tout bouton-icône reçoit un nom accessible, repris de son infobulle.
+function nommerBoutonsIcones(racine) {
+  (racine || document).querySelectorAll('button[title]:not([aria-label])').forEach(b => {
+    if (!b.textContent.trim() || b.classList.contains('icone')) b.setAttribute('aria-label', b.getAttribute('title'));
+  });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  nommerBoutonsIcones();
+  new MutationObserver(() => nommerBoutonsIcones()).observe(document.body, { childList: true, subtree: true });
+});
 
 function confirmer(message) { return window.confirm(message); }
 

@@ -691,3 +691,27 @@ button.danger-doux:hover { background: var(--rouge-fond); }
 .case-q.ratee { background: var(--rouge-fond); border: 1px solid var(--rouge); color: var(--rouge); }
 .marque-ok { color: var(--vert); }
 .marque-ko { color: var(--rouge); }
+
+
+/* =====================================================================
+   2026-12-07 — Ergonomie, fin : E4 E6 E7 E11 E22 E28 E29 E32
+   ===================================================================== */
+button, a, summary, label.proposition, .case-q { touch-action: manipulation; }                 /* E4 */
+html { scroll-padding-top: 80px; scroll-padding-bottom: 90px; }                                  /* E28 : l'en-tête / la barre fixe ne cache pas le focus */
+.pratique-multiple iframe { height: 82dvh; }                                                      /* E6 */
+.modale-fond { min-height: 100dvh; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.tableau td, .tableau th, .carte, .corps-modale { overflow-wrap: anywhere; }                     /* E7 */
+.entete > *, .barre-actions > * { min-width: 0; }
+.toast { display: flex; align-items: flex-start; gap: 10px; }
+.toast span { flex: 1; }
+.toast .toast-fermer { min-height: 36px; min-width: 36px; padding: 0; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.7); }  /* E22 */
+#bandeau-maj {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 250; background: var(--gris-fonce); color: #fff;
+  padding: 10px 14px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
+  box-shadow: 0 6px 20px rgba(8,8,8,.3);
+}
+#bandeau-maj button { min-height: 44px; }
+#bandeau-maj button.lien { color: #fff; }
+@media (prefers-reduced-motion: reduce) {                                                         /* E32 */
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

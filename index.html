@@ -22,7 +22,7 @@
 <body>
 
 <div id="ecran"></div>
-<div id="toasts"></div>
+<div id="toasts" aria-live="polite"></div>
 <div id="debug-panel" hidden></div>
 
 <footer class="site-copyright" style="max-width:640px;margin:0 auto;padding:16px 20px 24px;text-align:center;font-size:11px;color:#464645;opacity:.7;line-height:1.5;">
@@ -59,6 +59,17 @@ document.addEventListener('DOMContentLoaded', () => { HorsLigne.init(); demarrer
 // obligatoire — plusieurs applis BFS partagent le même domaine GitHub Pages,
 // un service worker à la racine prendrait le contrôle des autres.
 if ('serviceWorker' in navigator) {
+  // 2026-12-07 (E11) : quand une nouvelle version prend le relais, on la PROPOSE — jamais de rechargement
+  // automatique (une saisie ou un QCM en cours ne doit pas être interrompu).
+  const avaitUnControleur = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!avaitUnControleur || document.getElementById('bandeau-maj')) return;
+    const b = document.createElement('div');
+    b.id = 'bandeau-maj'; b.setAttribute('role', 'status');
+    b.innerHTML = 'Nouvelle version disponible. <button type="button" onclick="location.reload()">Mettre à jour</button> '
+      + '<button type="button" class="lien" onclick="this.parentNode.remove()">Plus tard</button>';
+    document.body.appendChild(b);
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', { scope: './' })
       .catch(err => console.warn('Service worker non installé :', err));
