@@ -701,7 +701,12 @@ html { scroll-padding-top: 80px; scroll-padding-bottom: 90px; }                 
 .pratique-multiple iframe { height: 82dvh; }                                                      /* E6 */
 .modale-fond { min-height: 100dvh; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 .tableau td, .tableau th, .carte, .corps-modale { overflow-wrap: anywhere; }                     /* E7 */
-.entete > *, .barre-actions > * { min-width: 0; }
+.barre-actions > * { min-width: 0; }
+/* En-tête : les onglets passent à la ligne au lieu de se chevaucher (correctif 2026-12-07) */
+.entete .onglets { flex: 1 1 auto; flex-wrap: wrap; min-width: 0; }
+.onglets button { white-space: nowrap; }
+.entete .compte { flex-wrap: wrap; min-width: 0; }
+.entete .compte span { overflow-wrap: anywhere; }
 .toast { display: flex; align-items: flex-start; gap: 10px; }
 .toast span { flex: 1; }
 .toast .toast-fermer { min-height: 36px; min-width: 36px; padding: 0; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.7); }  /* E22 */
@@ -744,10 +749,10 @@ details.menu-deroulant { position: relative; display: inline-block; border: none
 .menu-panel button:hover, .menu-panel label.bouton-fichier:hover { background: var(--gris-fond); }
 .menu-panel .danger-doux { color: var(--rouge); }
 .erreur-champ { color: var(--rouge); font-weight: 600; }
-.seul-mobile { display: none; }
+details.menu-deroulant.seul-mobile, .seul-mobile { display: none; }
 @media (max-width: 700px) {
   .seul-bureau { display: none !important; }
-  .seul-mobile { display: inline-block; }
+  details.menu-deroulant.seul-mobile, .seul-mobile { display: inline-block; }
   main:has(.entete-session) { padding-bottom: 96px; }
   .entete-session .actions-session {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--gris-bord);
