@@ -485,7 +485,7 @@ async function rendreDetailSession(zone) {
       </div>
     </div>
 
-    <table class="tableau">
+    <table class="tableau cartes-mobile">
       <thead><tr><th>Nom</th><th>Prénom</th><th>Titres visés</th>
         <th>Théorie</th><th>Pratique</th><th>Actions</th></tr></thead>
       <tbody>${(stagiaires || []).map(st =>
@@ -622,20 +622,20 @@ function tableauBordGroupe(stagiaires, resultatsParStagiaire) {
   return `
     <details class="carte tableau-bord-groupe">
       <summary><b>Tableau de bord — validation des titres du groupe</b></summary>
-      <table class="tableau compact">
+      <table class="tableau compact cartes-mobile">
         <thead><tr><th>Titre</th><th>Stagiaires</th><th>Validés</th>
           <th>Théorie OK, pratique en attente</th><th>Théorie OK, pratique en échec</th>
           <th>Théorie échouée</th><th>Échec mixte / atypique</th><th>Non évalués</th></tr></thead>
         <tbody>${titres.map(([code, c]) => `
           <tr>
-            <td><b>${esc(libelleSymbole(code))}</b></td>
-            <td>${c.total}</td>
-            <td>${c.valides ? `<span class="etat ok">${c.valides}</span>` : '—'}</td>
-            <td>${c.pratiqueAttente ? `<span class="etat encours">${c.pratiqueAttente}</span>` : '—'}</td>
-            <td>${c.pratiqueKo ? `<span class="etat ko">${c.pratiqueKo}</span>` : '—'}</td>
-            <td>${c.theorieKo ? `<span class="etat ko">${c.theorieKo}</span>` : '—'}</td>
-            <td>${c.echecMixte ? `<span class="etat ko">${c.echecMixte}</span>` : '—'}</td>
-            <td>${c.nonEvalues || '—'}</td>
+            <td data-col="nom"><b>${esc(libelleSymbole(code))}</b></td>
+            <td data-label="Stagiaires">${c.total}</td>
+            <td data-label="Validés">${c.valides ? `<span class="etat ok">${c.valides}</span>` : '—'}</td>
+            <td data-label="Théorie OK, pratique en attente">${c.pratiqueAttente ? `<span class="etat encours">${c.pratiqueAttente}</span>` : '—'}</td>
+            <td data-label="Théorie OK, pratique en échec">${c.pratiqueKo ? `<span class="etat ko">${c.pratiqueKo}</span>` : '—'}</td>
+            <td data-label="Théorie échouée">${c.theorieKo ? `<span class="etat ko">${c.theorieKo}</span>` : '—'}</td>
+            <td data-label="Échec mixte / atypique">${c.echecMixte ? `<span class="etat ko">${c.echecMixte}</span>` : '—'}</td>
+            <td data-label="Non évalués">${c.nonEvalues || '—'}</td>
           </tr>`).join('')}</tbody>
       </table>
     </details>`;
@@ -663,9 +663,9 @@ function ligneStagiaire(st, suivi, resultatsSymboles) {
     : '<span class="etat neutre">—</span>';
 
   return `<tr>
-    <td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.nom)}</td><td class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.prenom)}${st.recyclage ? ' <span class="rec" title="Recyclage">REC</span>' : ''}</td>
-    <td>${symb.map(x => puceTitreTP(x)).join(' ') || '<i>aucun</i>'}</td>
-    <td>${theorie}</td><td>${prat}</td>
+    <td data-col="nom" class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.nom)}</td><td data-col="prenom" class="${st.recyclage ? 'nom-recyclage' : ''}" title="${st.recyclage ? 'Recyclage' : 'Formation initiale'}">${esc(st.prenom)}${st.recyclage ? ' <span class="rec" title="Recyclage">REC</span>' : ''}</td>
+    <td data-label="Titres visés">${symb.map(x => puceTitreTP(x)).join(' ') || '<i>aucun</i>'}</td>
+    <td data-label="Théorie">${theorie}</td><td data-label="Pratique">${prat}</td>
     <td class="actions">
       <button class="icone" title="Plus d'actions (modifier, avis, documents, suppression...)"
         onclick="ouvrirActionsStagiaire('${st.id}', '${escJs(st.nom)}', '${escJs(st.prenom)}', ${st.evaluation_externe ? 'true' : 'false'})">👁<span class="lib-bouton">Plus</span></button>

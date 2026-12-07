@@ -622,3 +622,36 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
   #toasts { left: 12px; right: 12px; bottom: 12px; }
   .toast { max-width: none; }
 }
+
+
+/* =====================================================================
+   2026-12-07 — Ergonomie, étape 2 : cartes sur téléphone
+   Liste des stagiaires et tableau de bord du groupe : une carte par ligne
+   (E7 : rien ne déborde ; E3 : les actions en bas de la carte).
+   S'appuie sur data-label / data-col posés dans HE_app.js. RETOUR ARRIÈRE :
+   supprimer ce bloc.
+   ===================================================================== */
+@media (max-width: 700px) {
+  .tableau.cartes-mobile, .tableau.cartes-mobile tbody { display: block; overflow: visible; border: none; background: transparent; }
+  .tableau.cartes-mobile thead { position: absolute; left: -9999px; }   /* en-têtes lus par les lecteurs d'écran, non affichés */
+  .tableau.cartes-mobile tr {
+    display: block; background: #fff; border: 1px solid var(--gris-bord);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+  }
+  .tableau.cartes-mobile td { display: block; border: none; padding: 4px 0; }
+  .tableau.cartes-mobile td[data-col="nom"], .tableau.cartes-mobile td[data-col="prenom"] {
+    display: inline; font-size: 17px; font-weight: 700;
+  }
+  .tableau.cartes-mobile td[data-col="prenom"]::before { content: " "; }
+  .tableau.cartes-mobile td[data-label] { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tableau.cartes-mobile td[data-label]::before { content: attr(data-label); font-size: 13px; color: var(--gris-doux); font-weight: 600; flex: 0 0 100%; }
+  .tableau.cartes-mobile td[data-label="Titres visés"] { justify-content: flex-start; }
+  .tableau.cartes-mobile td[data-label="Théorie"], .tableau.cartes-mobile td[data-label="Pratique"] { flex-wrap: nowrap; }
+  .tableau.cartes-mobile td[data-label="Théorie"]::before, .tableau.cartes-mobile td[data-label="Pratique"]::before { flex: 0 0 auto; }
+  .tableau.cartes-mobile td.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--gris-bord); }
+  .tableau.cartes-mobile td.actions button.icone { flex: 1 1 22%; min-height: 56px; border: 1px solid var(--gris-bord); border-radius: 10px; }
+  .tableau.cartes-mobile .lib-bouton { font-size: 12px; }
+  /* tableau de bord : le chiffre passe à droite du libellé */
+  .tableau.compact.cartes-mobile td[data-label] { flex-wrap: nowrap; }
+  .tableau.compact.cartes-mobile td[data-label]::before { flex: 1 1 auto; font-size: 14px; color: var(--noir); }
+}
