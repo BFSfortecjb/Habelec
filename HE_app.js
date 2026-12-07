@@ -208,7 +208,7 @@ async function rendreSessions(zone) {
         <th>Code d'accès</th><th>Statut</th><th>Stagiaires</th><th>Secrétariat</th><th></th></tr></thead>
       <tbody>${actives.map(s => `
         <tr>
-          <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a>
+          <td><a href="#" onclick="ouvrirSession('${s.id}');return false">${esc(s.intitule)}</a>${s.est_test ? ' <span class="puce alerte">TEST</span>' : ''}
             ${libTitres(s.id) ? `<div class="aide">${esc(libTitres(s.id))}</div>` : ''}</td>
           <td>${esc(nomFormateur(s.formateur_id))}</td>
           <td>${esc(s.numero_session_galaxy)}</td>
@@ -304,6 +304,7 @@ async function nouvelleSession() {
         <label>Lieu de la formation
           <select name="lieu"><option value="Briec">Briec — Bretagne Formation Sécurité</option>
             <option value="Sèvremont">Sèvremont — Bocage Formation Sécurité</option></select></label>
+        <label class="case"><input type="checkbox" name="est_test"> 🧪 Session TEST (formation de formateurs, essai) — exclue des statistiques et des alertes</label>
       </div>
       <div class="pied-modale"><button type="button" onclick="fermerModale()">Annuler</button>
         <button type="submit" class="principal">Créer la session</button></div>
@@ -339,7 +340,7 @@ async function nouvelleSession() {
     const { error } = await sb.from('sessions_formation').insert({
       organisme_id: S.organisme.id, formateur_id: f.formateur_id.value,
       intitule: f.intitule.value.trim(), entreprise: f.entreprise.value.trim() || null,
-      numero_session_galaxy: f.numero_galaxy.value.trim(), code_acces: code, statut: 'brouillon', lieu: f.lieu.value,
+      numero_session_galaxy: f.numero_galaxy.value.trim(), code_acces: code, statut: 'brouillon', lieu: f.lieu.value, est_test: f.est_test.checked,
       date_debut: f.date_debut.value || auj, date_fin: f.date_fin.value && f.date_fin.value !== f.date_debut.value ? f.date_fin.value : null,
       // Seuil de réussite : réglage d'organisme (2026-09-09), voir onglet Organisme.
       seuil_global: S.organisme.seuil_reussite_defaut ?? 0.70,
@@ -474,7 +475,8 @@ async function rendreDetailSession(zone) {
       <h2>${esc(s.intitule)} <button class="icone" title="Modifier l'intitulé de la session" aria-label="Modifier l'intitulé de la session" onclick="modifierIntituleSession()">✎</button>
         ${s.statut === 'cloturee' ? '<span class="etat cloturee">🔒 Session clôturée</span>'
           : s.statut === 'ouverte' ? '<span class="etat ok">● Accès stagiaires ouvert</span>'
-          : '<span class="etat">○ Accès stagiaires fermé</span>'}</h2>
+          : '<span class="etat">○ Accès stagiaires fermé</span>'}
+        <button class="${s.est_test ? 'puce alerte' : 'lien'}" onclick="basculerSessionTest()" title="Une session TEST n'apparaît ni dans les statistiques ni dans les alertes">${s.est_test ? '🧪 Session TEST — repasser en session réelle' : '🧪 Marquer comme session TEST'}</button></h2>
       <div class="actions-session">
         ${s.statut !== 'cloturee' ? `<button class="principal bouton-acces" onclick="basculerOuverture()">
           ${s.statut === 'ouverte' ? '⏸ Fermer l\'accès stagiaires' : '▶ Ouvrir l\'accès stagiaires'}</button>` : ''}
@@ -1248,6 +1250,15 @@ async function confirmerClotureSession() {
   } catch (e) {
     erreurSupabase('Clôture de la session', e);
   }
+}
+
+async function basculerSessionTest() {
+  const vers = !S.session.est_test;
+  if (!confirmer(vers ? 'Marquer cette session comme TEST ?\nElle sera exclue des statistiques et des alertes.'
+    : 'Repasser cette session en session réelle ?\nElle sera de nouveau comptée dans les statistiques et les alertes.')) return;
+  const { error } = await sb.from('sessions_formation').update({ est_test: vers }).eq('id', S.session.id);
+  if (error) return erreurSupabase('Session TEST', error);
+  await ouvrirSession(S.session.id);
 }
 
 async function ouvrirParametresSession() {
