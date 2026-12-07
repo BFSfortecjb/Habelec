@@ -715,3 +715,45 @@ html { scroll-padding-top: 80px; scroll-padding-bottom: 90px; }                 
 @media (prefers-reduced-motion: reduce) {                                                         /* E32 */
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+
+/* =====================================================================
+   2026-12-07 — Ergonomie : en-tête de session regroupé, menus déroulants
+   (maquette Habelec_session_entete_stagiaires_avant_apres). RETOUR ARRIÈRE :
+   supprimer ce bloc + rétablir HE_app.js précédent.
+   ===================================================================== */
+.entete-session h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.actions-session { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bouton-cloture { margin-left: 24px; }
+details.menu-deroulant { position: relative; display: inline-block; border: none; padding: 0; margin: 0; background: transparent; }
+.menu-deroulant > summary.btn-menu {
+  list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; padding: 7px 14px;
+  border: 1px solid var(--gris-bord); border-radius: 8px; background: #fff; color: var(--gris); font-weight: 500;
+}
+.menu-deroulant > summary.btn-menu::-webkit-details-marker { display: none; }
+.menu-deroulant[open] > summary.btn-menu { border-color: var(--gris-doux); }
+.menu-panel {
+  position: absolute; z-index: 40; left: 0; top: calc(100% + 4px); min-width: 250px; background: #fff;
+  border: 1px solid var(--gris-bord); border-radius: 10px; padding: 6px; display: grid; gap: 4px;
+  box-shadow: 0 8px 24px rgba(8,8,8,.18);
+}
+.menu-panel button, .menu-panel label.bouton-fichier {
+  display: flex; align-items: center; text-align: left; width: 100%; min-height: 48px; padding: 8px 12px;
+  border: none; background: transparent; border-radius: 8px; font: inherit; cursor: pointer;
+}
+.menu-panel button:hover, .menu-panel label.bouton-fichier:hover { background: var(--gris-fond); }
+.menu-panel .danger-doux { color: var(--rouge); }
+.erreur-champ { color: var(--rouge); font-weight: 600; }
+.seul-mobile { display: none; }
+@media (max-width: 700px) {
+  .seul-bureau { display: none !important; }
+  .seul-mobile { display: inline-block; }
+  main:has(.entete-session) { padding-bottom: 96px; }
+  .entete-session .actions-session {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--gris-bord);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); gap: 8px; flex-wrap: nowrap; justify-content: space-between;
+  }
+  .entete-session .bouton-acces { flex: 1 1 auto; min-height: 48px; }
+  .entete-session .menu-panel { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
+  .entete-session .menu-deroulant:first-of-type .menu-panel { left: auto; right: 0; }
+}

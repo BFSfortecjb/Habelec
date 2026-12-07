@@ -441,20 +441,33 @@ async function rendreDetailSession(zone) {
 
   zone.innerHTML = `
     <button class="lien" onclick="retour('sessions')">← Toutes les sessions</button>
-    <div class="barre-actions">
-      <h2>${esc(s.intitule)} <button class="icone" title="Modifier l'intitulé de la session" onclick="modifierIntituleSession()">✎</button></h2>
-      <div>
-        <button onclick="ouvrirParametresSession()" title="Paramètres de l'évaluation">⚙ Paramètres</button>
-        <button onclick="genererTousLesQcm()" title="Générer un sujet par stagiaire">🎲 Générer les QCM</button>
-        ${s.statut !== 'cloturee' ? `<button onclick="ouvrirImportGalaxy()" title="Importer / synchroniser les inscrits depuis Galaxy (sens unique, rien n'est supprimé)">⇄ Galaxy</button>` : ''}
-        ${s.statut !== 'cloturee' && s.numero_session_galaxy ? `<button onclick="ouvrirEnvoiGalaxy()" title="Contrôler puis envoyer les résultats et les avis vers Galaxy (contrôle à blanc, confirmation avant tout envoi réel)">⇪ Envoyer à Galaxy</button>` : ''}
-        <button onclick="voirJournalSession('${s.id}')" title="Historique des interventions manuelles du formateur">🗂 Journal</button>
-        ${s.statut !== 'cloturee' ? `<button class="principal" onclick="basculerOuverture()">
+    <div class="barre-actions entete-session">
+      <h2>${esc(s.intitule)} <button class="icone" title="Modifier l'intitulé de la session" aria-label="Modifier l'intitulé de la session" onclick="modifierIntituleSession()">✎</button>
+        ${s.statut === 'cloturee' ? '<span class="etat cloturee">🔒 Session clôturée</span>'
+          : s.statut === 'ouverte' ? '<span class="etat ok">● Accès stagiaires ouvert</span>'
+          : '<span class="etat">○ Accès stagiaires fermé</span>'}</h2>
+      <div class="actions-session">
+        ${s.statut !== 'cloturee' ? `<button class="principal bouton-acces" onclick="basculerOuverture()">
           ${s.statut === 'ouverte' ? '⏸ Fermer l\'accès stagiaires' : '▶ Ouvrir l\'accès stagiaires'}</button>` : ''}
-        ${s.statut !== 'cloturee'
-          ? `<button title="Supprime les infos personnelles des stagiaires (sauf nom/prénom), une fois tous les titres/avis générés"
-                onclick="cloturerSession()">🔒 Clôturer la session</button>`
-          : '<span class="etat cloturee">🔒 Session clôturée</span>'}
+        <button class="seul-bureau" onclick="ouvrirParametresSession()">⚙ Paramètres</button>
+        <button class="seul-bureau" onclick="genererTousLesQcm()" title="Générer un sujet par stagiaire">🎲 Générer les QCM</button>
+        ${s.statut !== 'cloturee' ? `<details class="menu-deroulant">
+          <summary class="btn-menu">Galaxy ▾</summary>
+          <div class="menu-panel">
+            <button onclick="fermerMenus(); ouvrirImportGalaxy()" title="Importer / synchroniser les inscrits depuis Galaxy (sens unique, rien n'est supprimé)">⇄ Synchroniser les inscrits</button>
+            ${s.numero_session_galaxy ? `<button onclick="fermerMenus(); ouvrirEnvoiGalaxy()" title="Contrôle à blanc, confirmation avant tout envoi réel">⇪ Envoyer les résultats</button>` : ''}
+          </div></details>` : ''}
+        <button class="seul-bureau" onclick="voirJournalSession('${s.id}')" title="Historique des interventions manuelles du formateur">🗂 Journal</button>
+        ${s.statut !== 'cloturee' ? `<button class="seul-bureau danger-doux bouton-cloture" onclick="cloturerSession()"
+          title="Supprime les infos personnelles des stagiaires (sauf nom/prénom), une fois tous les titres/avis générés">🔒 Clôturer la session…</button>` : ''}
+        <details class="menu-deroulant seul-mobile">
+          <summary class="btn-menu">Plus ▾</summary>
+          <div class="menu-panel">
+            <button onclick="fermerMenus(); ouvrirParametresSession()">⚙ Paramètres de l'évaluation</button>
+            <button onclick="fermerMenus(); genererTousLesQcm()">🎲 Générer les QCM</button>
+            <button onclick="fermerMenus(); voirJournalSession('${s.id}')">🗂 Journal de la session</button>
+            ${s.statut !== 'cloturee' ? `<button class="danger-doux" onclick="fermerMenus(); cloturerSession()">🔒 Clôturer la session…</button>` : ''}
+          </div></details>
       </div>
     </div>
 
@@ -498,27 +511,19 @@ async function rendreDetailSession(zone) {
 
     <div class="barre-actions">
       <h3>Stagiaires (${(stagiaires || []).length})</h3>
-      <div>
-        <button onclick="modeleExcelStagiaires()" title="Télécharger un modèle Excel">⬇ Modèle Excel</button>
-        <label class="bouton-fichier" title="Importer une liste de stagiaires">⬆ Importer Excel
-          <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="importerStagiairesExcel(this)"></label>
-        <!-- 2026-10-01 (demande de Jeremy) : fusion des 2 boutons ci-dessous en un
-             seul « Export » (télécharge le ZIP, PUIS ouvre l'envoi secrétariat).
-             RETOUR ARRIÈRE si besoin : remettre ces 2 lignes à la place du bouton
-             Export juste en dessous — les fonctions d'origine telechargerZipTitres()
-             et envoyerSecretariat() n'ont pas été modifiées.
-        <button title="Envoie l'avis d'habilitation + la preuve d'examen de chaque stagiaire ayant un titre au secrétariat"
-          onclick="envoyerSecretariat()">✉️ Envoi secrétariat</button>
-        <button title="Télécharge un ZIP avec l'avis d'habilitation + la preuve d'examen de chaque stagiaire ayant un titre"
-          onclick="telechargerZipTitres()">🗜 Télécharger ZIP</button>
-        -->
-        <button title="Ouvre une boîte de dialogue pour choisir : télécharger le ZIP, envoyer au secrétariat (avec sauvegarde Drive automatique), ou les deux"
-          onclick="exporterSessionComplet()">📤 Export</button>
-        ${S.organisme?.drive_bouton_test_actif ? `<button title="Envoie un petit fichier de test dans le dossier Drive de cette session, sans envoyer aucun mail — pour vérifier la configuration Google Drive"
-          onclick="testerSauvegardeDrive()">☁️ Tester Drive</button>` : ''}
+      <div class="actions-session">
+        <details class="menu-deroulant">
+          <summary class="btn-menu">Importer / exporter ▾</summary>
+          <div class="menu-panel">
+            <button onclick="fermerMenus(); modeleExcelStagiaires()" title="Télécharger un modèle Excel">⬇ Modèle Excel</button>
+            <label class="bouton-fichier" title="Importer une liste de stagiaires">⬆ Importer Excel
+              <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="fermerMenus(); importerStagiairesExcel(this)"></label>
+            <button onclick="fermerMenus(); exporterSessionComplet()" title="Télécharger le ZIP, envoyer au secrétariat (avec sauvegarde Drive), ou les deux">📤 Export (ZIP / secrétariat)</button>
+            ${S.organisme?.drive_bouton_test_actif ? `<button onclick="fermerMenus(); testerSauvegardeDrive()" title="Envoie un petit fichier de test dans le dossier Drive de cette session, sans envoyer aucun mail">☁️ Tester Drive</button>` : ''}
+          </div></details>
         <button title="Évalue 2 stagiaires en parallèle : ouvre 2 grilles de pratique indépendantes côte à côte (tablette/PC)"
           onclick="choisirPratiqueMultiple()">👥 Pratique multiple</button>
-        <button class="principal" onclick="nouveauStagiaire()">+ Ajouter</button>
+        <button class="principal" onclick="nouveauStagiaire()">+ Ajouter un stagiaire</button>
       </div>
     </div>
 
@@ -684,6 +689,7 @@ function ligneStagiaire(st, suivi, resultatsSymboles) {
     classe: classeTitre((resultatsSymboles || {})[x.symbole_code]),
     res: (resultatsSymboles || {})[x.symbole_code],
   }));
+  const aUnEchec = symb.some(x => x.res && (x.res.theorie_ok === false || x.res.pratique_ok === false));
   let theorie = '<span class="etat neutre">à générer</span>';
   if (suivi?.statut_theorie === 'corrigee') {
     theorie = `<span class="etat ${suivi.theorie_reussie ? 'ok' : 'ko'}">`
@@ -704,13 +710,13 @@ function ligneStagiaire(st, suivi, resultatsSymboles) {
     <td data-label="Titres visés">${symb.map(x => puceTitreTP(x)).join(' ') || '<i>aucun</i>'}</td>
     <td data-label="Théorie">${theorie}</td><td data-label="Pratique">${prat}</td>
     <td class="actions">
-      <button class="icone" title="Plus d'actions (modifier, avis, documents, suppression...)"
-        onclick="ouvrirActionsStagiaire('${st.id}', '${escJs(st.nom)}', '${escJs(st.prenom)}', ${st.evaluation_externe ? 'true' : 'false'})">👁<span class="lib-bouton">Plus</span></button>
       <button class="icone" title="Évaluation pratique" onclick="ouvrirPratique('${st.id}')">🔧<span class="lib-bouton">Pratique</span></button>
-      <button class="icone" title="QCM de rattrapage : uniquement sur le(s) titre(s) en échec au premier passage"
+      ${aUnEchec ? `<button class="icone" title="QCM de rattrapage : uniquement sur le(s) titre(s) en échec au premier passage"
         onclick="proposerRattrapage('${st.id}')">🔁<span class="lib-bouton">Rattrapage</span></button>
       <button class="icone" title="Préconisation du formateur en cas d'échec (affichée sur l'avis)"
-        onclick="saisirPreconisations('${st.id}')">✏️<span class="lib-bouton">Préconisation</span></button>
+        onclick="saisirPreconisations('${st.id}')">✏️<span class="lib-bouton">Préconisation</span></button>` : ''}
+      <button class="icone" title="Plus d'actions (modifier, avis, documents, suppression...)"
+        onclick="ouvrirActionsStagiaire('${st.id}', '${escJs(st.nom)}', '${escJs(st.prenom)}', ${st.evaluation_externe ? 'true' : 'false'})">⋯<span class="lib-bouton">Plus</span></button>
     </td></tr>`;
 }
 
@@ -1183,10 +1189,28 @@ async function sauvegarderSessionJsonDrive(sessionId) {
   }
 }
 
-async function cloturerSession() {
-  if (!confirmer('Clôturer définitivement cette session ?\n'
-    + 'Toutes les infos personnelles des stagiaires (date de naissance, entreprise, '
-    + 'coordonnées...) seront supprimées, sauf nom et prénom. Action irréversible.')) return;
+function cloturerSession() {
+  // 2026-12-07 : action irréversible → la confirmation nomme la session et demande de la retaper.
+  ouvrirModale('Clôturer la session ?', `
+    <p><b>${esc(S.session.intitule)}</b></p>
+    <p>Toutes les infos personnelles des stagiaires (date de naissance, entreprise, coordonnées…) seront supprimées,
+      sauf nom et prénom. <b>Action irréversible.</b></p>
+    <label class="formulaire" style="display:block">Pour confirmer, recopie l'intitulé de la session :
+      <input type="text" id="confirme-cloture" autocomplete="off" style="display:block;width:100%;min-height:44px;font-size:16px;margin-top:6px"></label>
+    <p class="erreur-champ" id="erreur-cloture" role="alert" hidden>L'intitulé ne correspond pas. Recopie-le exactement.</p>
+    <div class="pied-modale">
+      <button onclick="fermerModale()">Garder la session ouverte</button>
+      <button class="danger-doux" onclick="confirmerClotureSession()">Clôturer la session</button>
+    </div>`);
+  document.getElementById('confirme-cloture')?.focus();
+}
+async function confirmerClotureSession() {
+  const saisi = (document.getElementById('confirme-cloture')?.value || '').trim();
+  if (saisi.toLowerCase() !== String(S.session.intitule || '').trim().toLowerCase()) {
+    const er = document.getElementById('erreur-cloture'); if (er) er.hidden = false;
+    return;
+  }
+  fermerModale();
   try {
     await sauvegarderSessionJsonDrive(S.session.id);
     await rpc('cloturer_session', { p_session_id: S.session.id });
@@ -3660,6 +3684,13 @@ async function envoyerReinitMotDePasse(email, btn) {
     btn.disabled = false;
   }
 }
+
+/* ------------- menus déroulants (« Galaxy ▾ », « Plus ▾ »…) -------------- */
+function fermerMenus() { document.querySelectorAll('details.menu-deroulant[open]').forEach(d => d.removeAttribute('open')); }
+document.addEventListener('click', e => {
+  document.querySelectorAll('details.menu-deroulant[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerMenus(); });
 
 /* ------------------------- modale générique ------------------------ */
 function ouvrirModale(titre, contenuHtml) {
