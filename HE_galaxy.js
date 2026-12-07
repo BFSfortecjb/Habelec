@@ -98,14 +98,18 @@ async function ouvrirImportGalaxy() {
       const connus = titres.filter(t => t.m);
       const rec = connus.some(t => t.m.rec);   // au moins un titre en recyclage => stagiaire en recyclage
       const lie = parGalaxyId.get(i.galaxy_id);
-      if (lie) return { i, titres, rec, type: 'sync', st: lie };
+      if (lie) {
+        const fiche = new Set((lie.stagiaire_symboles || []).map(x => x.symbole_code)), gal = new Set(connus.map(t => t.m.code));
+        const manquants = [...gal].filter(c => !fiche.has(c)), enPlus = [...fiche].filter(c => !gal.has(c));
+        return { i, titres, rec, type: 'sync', st: lie, manquants, enPlus };
+      }
       const cand = sansLien.filter(x => normNomGalaxy(x.nom) === normNomGalaxy(i.nom) && normNomGalaxy(x.prenom) === normNomGalaxy(i.prenom));
       if (cand.length === 1) return { i, titres, rec, type: 'rattacher', st: cand[0] };
       if (cand.length > 1) return { i, titres, rec, type: 'homonymes', st: null };
       return { i, titres, rec, type: 'nouveau', st: null };
     });
     const absents = (exist || []).filter(x => x.galaxy_stagiaire_id && !idsInscrits.has(x.galaxy_stagiaire_id));
-    const aTraiter = plan.filter(p => p.type !== 'homonymes' && (p.type !== 'sync' || p.st.galaxy_nom !== p.i.nom.toUpperCase() || p.st.galaxy_prenom !== p.i.prenom)).length;
+    const aTraiter = plan.filter(p => p.type !== 'homonymes' && (p.type !== 'sync' || p.st.galaxy_nom !== p.i.nom.toUpperCase() || p.st.galaxy_prenom !== p.i.prenom || p.manquants.length)).length;
     const libType = { sync: 'déjà lié', rattacher: 'à rattacher (même nom)', nouveau: 'à importer', homonymes: 'homonymes : à lier à la main' };
     const puces = p => p.titres.map(t => `<span class="etat ${t.m ? 'ok' : 'ko'}" title="${t.m ? esc(libelleSymbole(t.m.code)) + (t.m.rec ? ' (recyclage)' : '') : 'Code inconnu dans Habélec : ignoré'}">${esc(t.brut)}</span>`).join(' ');
 
@@ -113,12 +117,14 @@ async function ouvrirImportGalaxy() {
       <p class="aide">${inscrits.length} inscrit(s) dans Galaxy. Sens unique Galaxy → Habélec : rien n'est supprimé, un nom corrigé ici n'est jamais écrasé.</p>
       <table class="tableau"><thead><tr><th>Nom</th><th>Prénom</th><th>Entreprise</th><th>Titres (Galaxy)</th><th>État</th></tr></thead><tbody>
       ${plan.map(p => `<tr><td>${esc(p.i.nom)}</td><td>${esc(p.i.prenom)}</td><td>${esc(p.i.entreprise || '')}</td><td>${puces(p)}</td>
-        <td><span class="etat ${p.type === 'homonymes' ? 'avertissement' : (p.type === 'sync' ? 'neutre' : 'ok')}">${libType[p.type]}</span></td></tr>`).join('')
+        <td><span class="etat ${p.type === 'homonymes' ? 'avertissement' : (p.type === 'sync' ? 'neutre' : 'ok')}">${libType[p.type]}</span>
+          ${p.type === 'sync' && p.manquants.length ? `<br><span class="etat ok">titres à ajouter : ${esc(p.manquants.join(', '))}</span>` : ''}
+          ${p.type === 'sync' && p.enPlus.length ? `<br><span class="etat avertissement" title="Titres présents dans Habélec mais plus cochés dans Galaxy : non retirés automatiquement (retire-les à la main dans la fiche stagiaire si besoin)">en plus dans Habélec : ${esc(p.enPlus.join(', '))}</span>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="5" class="vide">Aucun inscrit trouvé dans Galaxy pour cette formation.</td></tr>'}</tbody></table>
       ${absents.length ? `<p class="aide"><b>Présents dans Habélec mais plus inscrits dans Galaxy</b> (non supprimés) :
         ${absents.map(a => esc(a.nom + ' ' + a.prenom)).join(', ')}.</p>` : ''}
       <div class="pied-modale"><button type="button" onclick="fermerModale()">Fermer</button>
-        <button class="principal" id="btn-import-galaxy" ${aTraiter ? '' : 'disabled'}>Importer / synchroniser (${aTraiter})</button></div>
+        <button class="principal" id="btn-import-galaxy" ${plan.length ? '' : 'disabled'}>${aTraiter ? `Importer / synchroniser (${aTraiter})` : 'Re-synchroniser (rien à changer)'}</button></div>
       <p id="msg-import-galaxy" class="aide"></p>`);
 
     $('#btn-import-galaxy')?.addEventListener('click', async () => {
@@ -143,8 +149,10 @@ async function ouvrirImportGalaxy() {
               if (error) throw error;
             }
             // titres : renseignés seulement si la fiche n'en a encore aucun
-            if (!(p.st.stagiaire_symboles || []).length && titresOk.length) {
-              const { error } = await sb.from('stagiaire_symboles').insert(titresOk.map(c => ({ stagiaire_id: p.st.id, symbole_code: c })));
+            const aAjouter = p.type === 'sync' ? p.manquants : ((p.st.stagiaire_symboles || []).length ? [] : titresOk);
+            if (aAjouter.length) {
+              n++;
+              const { error } = await sb.from('stagiaire_symboles').insert(aAjouter.map(c => ({ stagiaire_id: p.st.id, symbole_code: c })));
               if (error) throw error;
             }
             // recyclage : passe à « recyclage » (couleur bleue) si Galaxy a un code « Rec » ; jamais remis en initial automatiquement
