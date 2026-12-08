@@ -36,7 +36,8 @@ function tableCodesGalaxy() {
   });
   return t;
 }
-const categoriesGalaxy = texte => String(texte || '').split(/\s*(?:,|;|\/|\+|\s+et\s+)\s*/i).map(x => x.trim()).filter(Boolean);
+const categoriesGalaxy = texte => String(texte || '').split(/\s*(?:,|;|\/|\+|\s+et\s+)\s*/i).map(x => x.trim()).filter(Boolean)
+  .filter((x, i, tab) => tab.findIndex(y => normCodeGalaxy(y) === normCodeGalaxy(x)) === i);   // 2026-12-07 : un même code renvoyé deux fois par Galaxy n'est gardé qu'une fois
 
 /** Lieu Galaxy → lieu Habélec (Briec / Sèvremont), ou null si non reconnu. */
 function lieuDepuisGalaxy(f) {
@@ -68,7 +69,7 @@ async function inscritsGalaxy(f) {
       fonction: (fiche.fonction || '').trim() || null,
       entreprise: (fiche.entreprise_rattache || fiche.nom_etablissement || '').trim() || null,
       naissance: jourGalaxy(fiche.date_naissance),
-      categories: categoriesGalaxy(l.categorie_suivi),
+      categories: categoriesGalaxy(l.categorie_suivi), brut: l,
     });
   }
   return sortie;
@@ -96,7 +97,8 @@ async function ouvrirImportGalaxy() {
     const plan = inscrits.map(i => {
       const titres = i.categories.map(c => ({ brut: c, m: codes.get(normCodeGalaxy(c)) || null }));
       const connus = titres.filter(t => t.m);
-      const rec = connus.some(t => t.m.rec);   // au moins un titre en recyclage => stagiaire en recyclage
+      const generiqueRec = titres.some(t => !t.m && /recyc/.test(normCodeGalaxy(t.brut)));   // 2026-12-08 : « ELEC Recyc » = catégorie générique de recyclage dans Galaxy (sans détail des titres)
+      const rec = connus.some(t => t.m.rec) || generiqueRec;   // au moins un titre en recyclage => stagiaire en recyclage
       const lie = parGalaxyId.get(i.galaxy_id);
       if (lie) {
         const fiche = new Set((lie.stagiaire_symboles || []).map(x => x.symbole_code)), gal = new Set(connus.map(t => t.m.code));
@@ -111,7 +113,8 @@ async function ouvrirImportGalaxy() {
     const absents = (exist || []).filter(x => x.galaxy_stagiaire_id && !idsInscrits.has(x.galaxy_stagiaire_id));
     const aTraiter = plan.filter(p => p.type !== 'homonymes' && (p.type !== 'sync' || p.st.galaxy_nom !== p.i.nom.toUpperCase() || p.st.galaxy_prenom !== p.i.prenom || p.manquants.length)).length;
     const libType = { sync: 'déjà lié', rattacher: 'à rattacher (même nom)', nouveau: 'à importer', homonymes: 'homonymes : à lier à la main' };
-    const puces = p => p.titres.map(t => `<span class="etat ${t.m ? 'ok' : 'ko'}" title="${t.m ? esc(libelleSymbole(t.m.code)) + (t.m.rec ? ' (recyclage)' : '') : 'Code inconnu dans Habélec : ignoré'}">${esc(t.brut)}</span>`).join(' ');
+    const estGen = t => !t.m && /recyc/.test(normCodeGalaxy(t.brut));
+    const puces = p => p.titres.map(t => `<span class="etat ${t.m ? 'ok' : estGen(t) ? 'neutre' : 'ko'}" title="${estGen(t) ? 'Catégorie générique de recyclage dans Galaxy : le stagiaire est importé en RECYCLAGE, les titres sont à cocher dans sa fiche' : t.m ? esc(libelleSymbole(t.m.code)) + (t.m.rec ? ' (recyclage)' : '') : 'Code inconnu dans Habélec : ignoré'}">${esc(t.brut)}</span>`).join(' ');
 
     ouvrirModale(`Galaxy — ${form.nom_produit || ''} (${dateFr(jourGalaxy(form.date_debut))})`, `
       <p class="aide">${inscrits.length} inscrit(s) dans Galaxy. Sens unique Galaxy → Habélec : rien n'est supprimé, un nom corrigé ici n'est jamais écrasé.</p>
@@ -121,6 +124,7 @@ async function ouvrirImportGalaxy() {
           ${p.type === 'sync' && p.manquants.length ? `<br><span class="etat ok">titres à ajouter : ${esc(p.manquants.join(', '))}</span>` : ''}
           ${p.type === 'sync' && p.enPlus.length ? `<br><span class="etat avertissement" title="Titres présents dans Habélec mais plus cochés dans Galaxy : non retirés automatiquement (retire-les à la main dans la fiche stagiaire si besoin)">en plus dans Habélec : ${esc(p.enPlus.join(', '))}</span>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="5" class="vide">Aucun inscrit trouvé dans Galaxy pour cette formation.</td></tr>'}</tbody></table>
+      ${(() => { const g = plan.find(p => p.titres.some(t => !t.m && /recyc/.test(normCodeGalaxy(t.brut)))); return g ? `<details class="aide"><summary>🔍 Diagnostic : données brutes renvoyées par Galaxy pour ${esc(g.i.nom)} ${esc(g.i.prenom)} (à copier / photographier pour Claude)</summary><pre style="white-space:pre-wrap;font-size:.75rem;max-height:14rem;overflow:auto">${esc(JSON.stringify(g.i.brut, null, 1).slice(0, 4000))}</pre></details>` : ''; })()}
       ${absents.length ? `<p class="aide"><b>Présents dans Habélec mais plus inscrits dans Galaxy</b> (non supprimés) :
         ${absents.map(a => esc(a.nom + ' ' + a.prenom)).join(', ')}.</p>` : ''}
       <div class="pied-modale"><button type="button" onclick="fermerModale()">Fermer</button>
