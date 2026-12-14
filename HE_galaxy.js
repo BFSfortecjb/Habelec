@@ -69,8 +69,9 @@ async function inscritsGalaxy(f) {
       (Array.isArray(liste) ? liste : Object.values(liste)).forEach(x => {
         const id = String(x.stagiaire_id ?? ''); if (!id) return;
         // On ne garde QUE les catégories réellement suivies (jamais tout le catalogue Galaxy).
-        let cats = x.categories_suivies ? (Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies)) : [];
-        if (!cats.length && Array.isArray(x.categories)) cats = x.categories.filter(c => c.suivi === true || ['1', 'oui', 'true'].includes(String(c.suivi).toLowerCase())).map(c => c.categorie).filter(Boolean);
+        // « categories_suivies » ne contient que « ELEC Recyc » pour un recyclage : on lit donc le détail categories[] (suivi = 1) en priorité.
+        let cats = Array.isArray(x.categories) ? x.categories.filter(c => c.suivi === true || ['1', 'oui', 'true'].includes(String(c.suivi).toLowerCase())).map(c => c.categorie).filter(Boolean) : [];
+        if (!cats.length && x.categories_suivies) cats = Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies);
         caces.set(id, { cats, brut: x });
       });
     } catch (e) { cacesErreur = e.message || String(e); }
