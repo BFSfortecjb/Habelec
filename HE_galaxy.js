@@ -60,6 +60,20 @@ async function inscritsGalaxy(f) {
   const rep = await galaxy('get_sta_ins', { search: { convention_element_id: f.formation_id } }, 1, 400);
   const lignes = (rep.result || []).filter(x => String(x.annule) !== '1');
   // Nom, prénom et e-mails sont dans get_sta_ins ; la clé « BFS HABELEC » n'autorise pas get_stagiaires (fonction, entreprise, naissance indisponibles).
+  // 2026-12-14 : get_caces_stagiaire (autorisé par Amine) donne les VRAIS titres suivis, y compris pour les recyclages (get_sta_ins n'y renvoie que « ELEC Recyc »).
+  const caces = new Map(); let cacesErreur = null;
+  if (lignes.some(l => /recyc/i.test(l.categorie_suivi || ''))) {
+    try {
+      const r = await galaxy('get_caces_stagiaire', { formation_id: f.formation_id, toutes_categories: 1 }, 1, 400);
+      const liste = Array.isArray(r) ? r : (r.result || r.stagiaires || []);
+      (Array.isArray(liste) ? liste : Object.values(liste)).forEach(x => {
+        const id = String(x.stagiaire_id ?? ''); if (!id) return;
+        let cats = Array.isArray(x.categories) ? x.categories.map(c => c.categorie).filter(Boolean) : [];
+        if (!cats.length && x.categories_suivies) cats = Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies);
+        caces.set(id, { cats, brut: x });
+      });
+    } catch (e) { cacesErreur = e.message || String(e); }
+  }
   const sortie = [];
   for (const l of lignes) {
     const fiche = {};
@@ -69,7 +83,8 @@ async function inscritsGalaxy(f) {
       fonction: (fiche.fonction || '').trim() || null,
       entreprise: (fiche.entreprise_rattache || fiche.nom_etablissement || '').trim() || null,
       naissance: jourGalaxy(fiche.date_naissance),
-      categories: categoriesGalaxy(l.categorie_suivi), brut: l,
+      categories: (() => { const c = caces.get(String(l.stagiaire_id)); return c && c.cats.length && /recyc/i.test(l.categorie_suivi || '') ? categoriesGalaxy(c.cats.join(',')) : categoriesGalaxy(l.categorie_suivi); })(),
+      brut: { sta_ins: l, caces: caces.get(String(l.stagiaire_id))?.brut || null, erreur_caces: cacesErreur },
     });
   }
   return sortie;
