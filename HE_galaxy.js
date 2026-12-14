@@ -72,6 +72,7 @@ async function inscritsGalaxy(f) {
         // « categories_suivies » ne contient que « ELEC Recyc » pour un recyclage : on lit donc le détail categories[] (suivi = 1) en priorité.
         let cats = Array.isArray(x.categories) ? x.categories.filter(c => c.suivi === true || ['1', 'oui', 'true'].includes(String(c.suivi).toLowerCase())).map(c => c.categorie).filter(Boolean) : [];
         if (!cats.length && x.categories_suivies) cats = Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies);
+        if (cats.some(c => !/^elec\s*recyc/i.test(c))) cats = cats.filter(c => !/^elec\s*recyc/i.test(c));   // la pastille générique « ELEC Recyc » disparaît dès que les vrais titres sont connus
         caces.set(id, { cats, brut: x });
       });
     } catch (e) { cacesErreur = e.message || String(e); }
