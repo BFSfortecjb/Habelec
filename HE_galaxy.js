@@ -64,12 +64,13 @@ async function inscritsGalaxy(f) {
   const caces = new Map(); let cacesErreur = null;
   if (lignes.some(l => /recyc/i.test(l.categorie_suivi || ''))) {
     try {
-      const r = await galaxy('get_caces_stagiaire', { formation_id: f.formation_id, toutes_categories: 1 }, 1, 400);
+      const r = await galaxy('get_caces_stagiaire', { formation_id: f.formation_id }, 1, 400);
       const liste = Array.isArray(r) ? r : (r.result || r.stagiaires || []);
       (Array.isArray(liste) ? liste : Object.values(liste)).forEach(x => {
         const id = String(x.stagiaire_id ?? ''); if (!id) return;
-        let cats = Array.isArray(x.categories) ? x.categories.map(c => c.categorie).filter(Boolean) : [];
-        if (!cats.length && x.categories_suivies) cats = Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies);
+        // On ne garde QUE les catégories réellement suivies (jamais tout le catalogue Galaxy).
+        let cats = x.categories_suivies ? (Array.isArray(x.categories_suivies) ? x.categories_suivies : categoriesGalaxy(x.categories_suivies)) : [];
+        if (!cats.length && Array.isArray(x.categories)) cats = x.categories.filter(c => c.suivi === true || ['1', 'oui', 'true'].includes(String(c.suivi).toLowerCase())).map(c => c.categorie).filter(Boolean);
         caces.set(id, { cats, brut: x });
       });
     } catch (e) { cacesErreur = e.message || String(e); }
@@ -133,8 +134,8 @@ async function ouvrirImportGalaxy() {
 
     ouvrirModale(`Galaxy — ${form.nom_produit || ''} (${dateFr(jourGalaxy(form.date_debut))})`, `
       <p class="aide">${inscrits.length} inscrit(s) dans Galaxy. Sens unique Galaxy → Habélec : rien n'est supprimé, un nom corrigé ici n'est jamais écrasé.</p>
-      <table class="tableau"><thead><tr><th>Nom</th><th>Prénom</th><th>Entreprise</th><th>Titres (Galaxy)</th><th>État</th></tr></thead><tbody>
-      ${plan.map(p => `<tr><td>${esc(p.i.nom)}</td><td>${esc(p.i.prenom)}</td><td>${esc(p.i.entreprise || '')}</td><td>${puces(p)}</td>
+      <table class="tableau"><thead style="white-space:nowrap"><tr><th>Nom</th><th>Prénom</th><th>Entreprise</th><th>Titres (Galaxy)</th><th>État</th></tr></thead><tbody>
+      ${plan.map(p => `<tr><td style="white-space:nowrap">${esc(p.i.nom)}</td><td style="white-space:nowrap">${esc(p.i.prenom)}</td><td>${esc(p.i.entreprise || '')}</td><td>${puces(p)}</td>
         <td><span class="etat ${p.type === 'homonymes' ? 'avertissement' : (p.type === 'sync' ? 'neutre' : 'ok')}">${libType[p.type]}</span>
           ${p.type === 'sync' && p.manquants.length ? `<br><span class="etat ok">titres à ajouter : ${esc(p.manquants.join(', '))}</span>` : ''}
           ${p.type === 'sync' && p.enPlus.length ? `<br><span class="etat avertissement" title="Titres présents dans Habélec mais plus cochés dans Galaxy : non retirés automatiquement (retire-les à la main dans la fiche stagiaire si besoin)">en plus dans Habélec : ${esc(p.enPlus.join(', '))}</span>` : ''}</td></tr>`).join('')
